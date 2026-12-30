@@ -30,11 +30,11 @@ When delegating:
 
 - At most 4 subagents at once.
 - Give each coder its own list of files; two coders never share a file. The main session edits shared files (`messages/*.json`, `lib/api/client.ts`, layout files, `package.json`).
-- Only the main session commits, pushes, installs packages, or edits `PLAN.md`, `PLAN-PHASES-2-4.md`, `AGENT.md`, `CLAUDE.md` and `docs/api-contract.md`.
+- Only the main session commits, pushes, installs packages, or edits `PLAN.md`, `AGENT.md`, `CLAUDE.md` and `docs/api-contract.md`.
 
 ## Checkpoints
 
-Work on one task at a time. Before starting the next, commit, tick the task in its plan file and add a `docs/progress.md` entry. If a task will clearly take more than one session, split it in the plan file first.
+Work on one task at a time. Before starting the next, commit, tick the task in `PLAN.md` if it is a Phase 1 task, and add a `docs/progress.md` entry. If a task will clearly take more than one session, split it first.
 
 If the user says "wrap up", "stop" or "save progress", or a usage limit warning appears:
 

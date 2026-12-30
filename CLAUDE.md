@@ -1,16 +1,16 @@
 # CLAUDE.md: A&A-AMS
 
 A&A Academy Management System (A&A-AMS): the public website and registration platform for Ann & Associates Academy.
-**Current scope: Phase 2 (Operations and Payments), frontend on mocks.** Tasks are in `PLAN-PHASES-2-4.md`. The Phase 3 (LMS) frontend is also being built on mocks (D58). Phase 1 (`PLAN.md`) still has open backend, staging and sign-off tasks, and Phase 2 stays behind feature flags until it is signed off (D56). See `AGENT.md` for how to work.
+**Current scope: Phase 2 (Operations and Payments), frontend on mocks.** The Phase 3 (LMS) frontend is also being built on mocks (D58). Phase 1 (`PLAN.md`) still has open backend, staging and sign-off tasks, and Phase 2 stays behind feature flags until it is signed off (D56). See `AGENT.md` for how to work.
 
 @AGENT.md
 
 ## Start of every session
 
 1. Read `docs/progress.md` (latest entry first) to see where the last session stopped.
-2. Open `PLAN-PHASES-2-4.md` (Phase 2, IDs like `P2.1-05`) or `PLAN.md` (Phase 1, IDs like `T5.14`) and find the task you are working on. Read only the sections you need.
+2. For Phase 1 work, open `PLAN.md` (IDs like `T5.14`) and find the task you are working on. Read only the sections you need.
 3. Check `docs/decisions/` for any decision that affects the task.
-4. If the task is in neither plan, ask before building it.
+4. If the user did not ask for the task and it is not in `PLAN.md`, ask before building it.
 
 ## Team
 
@@ -80,7 +80,7 @@ cd frontend && pnpm test:e2e         # Playwright
 
 - Seed and test data are fake: people, emails (`@example.com`), phones (`012-000-xxx`), addresses, venues, dates and prices. Never use real names or contacts from the live website.
 - Fake trainers: Dr. KEO Dara (TRN-2026-00001, AI), Mr. CHAN Rithy (TRN-2026-00002, LAW), Ms. LIM Sopheap (TRN-2026-00003, HR), Mr. SOK Vannak (TRN-2026-00004, IT), Ms. PHAN Sreyleak (TRN-2026-00005, TAX), Mr. NHEM Samnang (TRN-2026-00006, BUS).
-- Course code, ID formats, categories, roles and permissions: see "Domain rules" and the permissions table in `PLAN.md`, plus "Phase 2 permissions" in `PLAN-PHASES-2-4.md`. Names on screen (D57): `coordinator` is Trainer Management, `finance` is Accountant, `admin` is Administrator (one account only). Do not change them without a decision file.
+- Course code, ID formats, categories, roles and permissions: see "Domain rules" and the permissions table in `PLAN.md`; for Phase 2 and 3, `frontend/src/lib/auth/permissions.ts`. Names on screen (D57): `coordinator` is Trainer Management, `finance` is Accountant, `admin` is Administrator (one account only). Do not change them without a decision file.
 
 ## Phase 2 boundaries
 
@@ -94,7 +94,7 @@ Do not build: other Phase 3 work; Management dashboards, corporate portal, marke
 - **The server decides** prices, discounts, seats, eligibility and payment status. The frontend sends choices and shows what the API returns. It never calculates a total to charge or marks a payment as paid.
 - **Money** is integer US cents in new Phase 2 fields, named `...Cents`. Phase 1 `fee` fields stay in dollars until the backend agrees a change.
 - **Payment:** Bakong KHQR, confirmed automatically after the backend verifies it with Bakong (D54). A screenshot never confirms a payment.
-- Follow "Standing rules for Phases 2 to 4" in `PLAN-PHASES-2-4.md`. Open business answers use the plan's proposed defaults (`docs/decisions/2026-12-22-phase-2-open-decisions.md`).
+- Open business answers use the proposed defaults (`docs/decisions/2026-12-22-phase-2-open-decisions.md`).
 
 ## Skills
 
@@ -112,8 +112,8 @@ Do not build: other Phase 3 work; Management dashboards, corporate portal, marke
 
 ## Definition of done (per task)
 
-- Matches the task's "done when" line in its plan file and follows the frontend rules above
+- Matches the request (Phase 1: the task's "done when" line in `PLAN.md`) and follows the frontend rules above
 - `pnpm lint`, `pnpm typecheck` and `pnpm test` pass
 - UI changes checked in a browser at 375 and 1280 px, with keyboard
 - API calls match `docs/api-contract.md`
-- Task ticked in its plan file, entry added to `docs/progress.md`
+- Phase 1 task ticked in `PLAN.md`, entry added to `docs/progress.md`
