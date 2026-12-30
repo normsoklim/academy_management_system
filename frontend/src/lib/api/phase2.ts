@@ -1,6 +1,6 @@
 import type { StaffRole } from "@/lib/auth/permissions";
 
-import { apiFetch } from "./client";
+import { ApiError, apiFetch } from "./client";
 
 // Types and helpers shared by the Phase 2 screens, as in docs/api-contract.md. Money is integer US
 // cents. The API works out every price, discount and total; the frontend only shows them.
@@ -73,8 +73,18 @@ export type QuoteRequest =
   | { kind: "enrollment"; courseCode: string; freeCourseCode?: string }
   | { kind: "group"; courseCode: string; attendeeCount: number };
 /** A preview: it holds no seat and stores nothing. */
-export const getQuote = (body: QuoteRequest) =>
-  apiFetch<{ quote: Quote }>("/pricing/quote", { method: "POST", body: JSON.stringify(body) });
+export async function getQuote(body: QuoteRequest) {
+  const ask = () =>
+    apiFetch<{ quote: Quote }>("/pricing/quote", { method: "POST", body: JSON.stringify(body) });
+  try {
+    return await ask();
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    // The network failed. A quote saves nothing, so unlike any other POST it may be sent again.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    return ask();
+  }
+}
 
 export type CompletionRules = {
   minAttendance: number;

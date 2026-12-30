@@ -55,7 +55,9 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   let res: Response;
   try {
     res = await send();
-  } catch {
+  } catch (e) {
+    // Only a read is sent again. A payment may have arrived although its answer was lost.
+    if (init?.method && init.method !== "GET") throw e;
     // Retry once on transient network failure (e.g. backend cold start on first request).
     await new Promise((resolve) => setTimeout(resolve, 500));
     res = await send();

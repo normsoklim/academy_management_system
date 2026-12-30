@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { hasSessionHint, isProtectedPath, loginUrl } from "@/lib/auth/routes";
 
 import { ApiError, apiFetch, getFeaturedCourses, getPublicTrainers } from "./client";
+import { getQuote, type QuoteRequest } from "./phase2";
 
 const json = (status: number, body: unknown = null) =>
   new Response(JSON.stringify(body), { status });
@@ -20,7 +21,10 @@ function mockFetch(responses: Record<string, number[]>) {
   return calls;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe("apiFetch session refresh", () => {
   it("refreshes once on 401 and retries the request", async () => {
@@ -60,6 +64,36 @@ describe("apiFetch session refresh", () => {
     const calls = mockFetch({ "/api/v1/auth/login": [401] });
     await expect(apiFetch("/auth/login")).rejects.toBeInstanceOf(ApiError);
     expect(calls).toEqual(["/api/v1/auth/login"]);
+  });
+
+  it.each(["POST", "PUT", "PATCH", "DELETE"])(
+    "sends a %s only once when the network fails, so nothing is paid twice",
+    async (method) => {
+      vi.useFakeTimers();
+      const send = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+      vi.stubGlobal("fetch", send);
+      const failed = expect(apiFetch("/payments", { method })).rejects.toThrow("Failed to fetch");
+      await vi.runAllTimersAsync();
+      await failed;
+      expect(send).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("asks for a price again after a network failure, but not after an answer", async () => {
+    vi.useFakeTimers();
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(json(200, { quote: null }))
+      .mockResolvedValueOnce(json(500));
+    vi.stubGlobal("fetch", send);
+    const body: QuoteRequest = { kind: "enrollment", courseCode: "AI2601-101" };
+    const quote = getQuote(body);
+    await vi.runAllTimersAsync();
+    await expect(quote).resolves.toEqual({ quote: null });
+    expect(send).toHaveBeenCalledTimes(2);
+    await expect(getQuote(body)).rejects.toEqual(new ApiError(500, null));
+    expect(send).toHaveBeenCalledTimes(3);
   });
 
   it("retries once on network failure", async () => {

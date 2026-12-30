@@ -2,6 +2,17 @@
 
 Newest entry first. Use the handoff template in `AGENT.md`.
 
+## 2026-12-30 | Never send a payment twice after a lost connection | done on mocks
+
+- Branch: main.
+- Done: `apiFetch` repeats a request after a network failure only when it reads data. Payments, registrations and every other change are sent once and the page shows the error. The price quote is the one exception: it saves nothing, so it asks again once by itself. `CLAUDE.md` and `AGENT.md` no longer point to the deleted Phase 2 to 4 plan.
+- Not done: opening an email verification link while the connection drops shows "This link has expired or was already used", although the link may still work.
+- Next step: settle the permission names with the backend (entry below).
+- Files touched: frontend/src/lib/api/{client,phase2,client.test}.ts, CLAUDE.md, AGENT.md.
+- Checks: lint ✓, typecheck ✓, unit tests ✓ (870), all 100 browser tests ✓, builds with the LMS flag on and off ✓. In a browser, a dropped payment request was sent once. Advisor: no other way to send a payment twice by itself.
+- Blockers / questions: none.
+- Requests for backend: a person can still press "pay" again after a lost answer. `POST /payments` must then return the payment that is already open, and refunds must respect the `Idempotency-Key`.
+
 ## 2026-12-30 | Merge the online LMS into `main` of academy_management_system | done on mocks
 
 - Branch: main.
