@@ -11,15 +11,14 @@ beforeEach(stubStores);
 afterEach(() => vi.unstubAllGlobals());
 
 const log = (query = "") =>
-  callApi<{ entries: AuditEntry[]; total: number }>("admin", "GET", `/admin/audit-log${query}`);
+  callApi<{ entries: AuditEntry[]; total: number }>("admin", "GET", `/audit-logs${query}`);
 
 describe("system mocks", () => {
   it.each([
-    ["GET", "/admin/settings"],
-    ["PATCH", "/admin/settings"],
-    ["GET", "/admin/membership-plan"],
-    ["POST", "/admin/membership-plan/prices"],
-    ["GET", "/admin/audit-log"],
+    ["GET", "/settings"],
+    ["PATCH", "/settings"],
+    ["POST", "/subscription-plans/prices"],
+    ["GET", "/audit-logs"],
   ])("%s %s is for the Administrator only", async (method, path) => {
     const body = method === "GET" ? undefined : {};
     expect((await callApi(null, method, path, body)).status).toBe(401);
@@ -28,7 +27,7 @@ describe("system mocks", () => {
   });
 
   it("saves settings and logs only what changed", async () => {
-    const { status, body } = await callApi<SettingsResponse>("admin", "PATCH", "/admin/settings", {
+    const { status, body } = await callApi<SettingsResponse>("admin", "PATCH", "/settings", {
       khqrHoldMinutes: 45,
       transferHoldHours: 48,
     });
@@ -40,7 +39,7 @@ describe("system mocks", () => {
   });
 
   it("rejects values outside the contract ranges", async () => {
-    const { status, body } = await callApi("admin", "PATCH", "/admin/settings", {
+    const { status, body } = await callApi("admin", "PATCH", "/settings", {
       khqrHoldMinutes: 4,
       membershipGraceDays: 31,
       defaultCompletionRules: { minAttendance: 80, assessment: "score", passMark: null },
@@ -54,9 +53,9 @@ describe("system mocks", () => {
   });
 
   it("saves grouped settings one field per log line and validates them", async () => {
-    const before = (await callApi<SettingsResponse>("admin", "GET", "/admin/settings")).body;
+    const before = (await callApi<SettingsResponse>("admin", "GET", "/settings")).body;
     const { academy, notifications } = before.settings;
-    await callApi("admin", "PATCH", "/admin/settings", {
+    await callApi("admin", "PATCH", "/settings", {
       memberPercent: 15,
       notifications: { ...notifications, newProof: false },
     });
@@ -65,7 +64,7 @@ describe("system mocks", () => {
       { field: "memberPercent", from: 10, to: 15 },
       { field: "notifications.newProof", from: true, to: false },
     ]);
-    const bad = await callApi("admin", "PATCH", "/admin/settings", {
+    const bad = await callApi("admin", "PATCH", "/settings", {
       academy: { ...academy, name: " ", email: "nope" },
       earlyBirdDays: 400,
       notifications: { newProof: true },
@@ -79,9 +78,9 @@ describe("system mocks", () => {
   });
 
   it("logs a change to the academy phone", async () => {
-    const { academy } = (await callApi<SettingsResponse>("admin", "GET", "/admin/settings")).body
+    const { academy } = (await callApi<SettingsResponse>("admin", "GET", "/settings")).body
       .settings;
-    await callApi("admin", "PATCH", "/admin/settings", {
+    await callApi("admin", "PATCH", "/settings", {
       academy: { ...academy, phone: "012-000-222" },
     });
     const [entry] = (await log("?objectType=settings")).body.entries;
@@ -95,7 +94,7 @@ describe("system mocks", () => {
       callApi<MembershipPlanResponse & { errors?: object }>(
         "admin",
         "POST",
-        "/admin/membership-plan/prices",
+        "/subscription-plans/prices",
         { priceCents, effectiveFrom },
       );
     await add(2000, "2099-01-01");

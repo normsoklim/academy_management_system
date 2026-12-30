@@ -284,7 +284,7 @@ export async function isBatchCancelled(courseCode: string | null) {
   return (await trainerStore.read()).some((r) => r.id === course?.id && r.decision === "cancelled");
 }
 
-/** Why `PATCH /api/admin/registrations/:reference` may not confirm, as a contract code. */
+/** Why `PATCH /api/v1/enrollments/:reference` may not confirm, as a contract code. */
 export async function confirmRefusal(registration: AdminRegistration) {
   const ctx = await loadBatches();
   const course = ctx.courses.find((c) => c.code === registration.courseCode);

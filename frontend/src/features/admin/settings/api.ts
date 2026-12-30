@@ -13,12 +13,12 @@ export type MembershipPlanResponse = {
   plan: { name: string; interval: "month"; prices: PlanPrice[] };
 };
 
-export const getSettings = () => apiFetch<SettingsResponse>("/admin/settings");
+export const getSettings = () => apiFetch<SettingsResponse>("/settings");
 export const updateSettings = (input: Partial<Settings>) =>
-  apiFetch<SettingsResponse>("/admin/settings", { method: "PATCH", body: JSON.stringify(input) });
-export const getMembershipPlan = () => apiFetch<MembershipPlanResponse>("/admin/membership-plan");
+  apiFetch<SettingsResponse>("/settings", { method: "PATCH", body: JSON.stringify(input) });
+export const getMembershipPlan = () => apiFetch<MembershipPlanResponse>("/subscription-plans");
 export const addPlanPrice = (input: PlanPriceInput) =>
-  apiFetch<MembershipPlanResponse>("/admin/membership-plan/prices", {
+  apiFetch<MembershipPlanResponse>("/subscription-plans/prices", {
     method: "POST",
     body: JSON.stringify(input),
   });

@@ -4,7 +4,7 @@ Source of truth for every endpoint between `frontend/` and `backend/`. Written i
 
 ## Conventions
 
-- Base path: `/api`
+- Base path: `/api/v1`. The headings below still say `/api/...` and `/api/admin/...`; the site now calls the same endpoints under `/api/v1/` without `/admin/`. Changed names: `/me/profile` is `/auth/me`, `/admin/registrations` is `/enrollments`, `POST /me/membership` is `/memberships/purchase`, `/auth/verify-email/resend` is `/auth/resend-verification`.
 - Status of each endpoint: `draft`, `agreed` or `ready` (frontend uses MSW mocks until `ready`).
 - JSON request and response bodies unless noted. Errors are JSON `{ "code": "..." }` or field errors `{ "errors": { "<field>": "<key>" } }`.
 - Session cookies: `aa_access` (15 minutes) and `aa_refresh` (rotating, hashed in DB; `remember` controls lifetime). Both `httpOnly`, `Secure`, `SameSite=Lax`, **`Path=/`** so the frontend proxy and middleware can see a session on `/account` and `/admin`. Tokens never reach JavaScript. Any protected endpoint returns 401 when the access token is expired so the client can refresh once.

@@ -31,7 +31,7 @@ const save = (body: unknown, as: StaffRole = "admin") =>
   callApi<{ course: StudioCourseDetail; errors?: Record<string, string> }>(
     as,
     "PUT",
-    `/admin/online-courses/${CODE}/sale`,
+    `/online-courses/${CODE}/sale`,
     body,
   );
 const as = <T>(name: string, method: string, path: string) =>
@@ -48,7 +48,7 @@ const course = async (name: string) => (await as<OnlineCourse>(name, "GET", MINE
 it("lets only the Administrator set the price, and leaves the draft alone", async () => {
   for (const role of ["trainer", "coordinator", "finance"] as const)
     expect((await save(sale, role)).status).toBe(403);
-  const path = `/admin/online-courses/${CODE}`;
+  const path = `/online-courses/${CODE}`;
   const read = async (role: StaffRole) =>
     (await callApi<{ course: StudioCourseDetail }>(role, "GET", path)).body.course;
   expect((await read("coordinator")).canEditSale).toBe(false);
@@ -143,7 +143,7 @@ it("closes a course that left the pass for people who only have the pass", async
 it("says that a started course left the pass, not that the pass ended", async () => {
   const HR = "HR2601-201";
   const set = (passEligible: boolean) =>
-    callApi("admin", "PUT", `/admin/online-courses/${HR}/sale`, { ...sale, passEligible });
+    callApi("admin", "PUT", `/online-courses/${HR}/sale`, { ...sale, passEligible });
   await set(false);
   const { body } = await as<OnlineCourse>("nhem.dalin", "GET", `/me/online-courses/${HR}`);
   expect(body).toMatchObject({ access: [], locked: "not_in_pass" });

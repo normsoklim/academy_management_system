@@ -8,10 +8,10 @@ import {
 
 import type { RefundRequest, VerifyRequest } from "./schema";
 
-const path = (id: string) => `/admin/payments/${encodeURIComponent(id)}`;
+const path = (id: string) => `/payments/${encodeURIComponent(id)}`;
 
 export const getPayments = (filters: Record<string, string>) =>
-  fetchAllPages<AdminPayment>("/admin/payments", "payments", filters);
+  fetchAllPages<AdminPayment>("/payments", "payments", filters);
 
 export const getPayment = (id: string) => apiFetch<{ payment: AdminPaymentDetail }>(path(id));
 
@@ -19,7 +19,7 @@ export const getPayment = (id: string) => apiFetch<{ payment: AdminPaymentDetail
 export async function getQueue() {
   // shortcut: the 100 waiting longest; newer ones appear as these are decided.
   const { payments, total } = await apiFetch<{ payments: AdminPayment[]; total: number }>(
-    `/admin/payments${queryString({ pageSize: 100, sort: "oldest" })}&status=pending_verification&status=under_review`,
+    `/payments${queryString({ pageSize: 100, sort: "oldest" })}&status=pending_verification&status=under_review`,
   );
   return { items: payments.toReversed(), total };
 }

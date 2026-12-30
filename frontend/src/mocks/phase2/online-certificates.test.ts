@@ -42,11 +42,11 @@ const ready = async () =>
     await callApi<{ candidates: CertificateCandidate[] }>(
       "admin",
       "GET",
-      "/admin/certificates/candidates?eligible=true&pageSize=100",
+      "/certificates/candidates?eligible=true&pageSize=100",
     )
   ).body.candidates.filter((c) => c.kind === "online");
 const issue = (references: string[], as: "admin" | "coordinator" = "admin") =>
-  callApi<{ certificates: AdminCertificate[]; code?: string }>(as, "POST", "/admin/certificates", {
+  callApi<{ certificates: AdminCertificate[]; code?: string }>(as, "POST", "/certificates", {
     references,
   });
 const mine = async (name?: string) =>
@@ -129,7 +129,7 @@ it("lets an Administrator revoke one and issue it again with a new number", asyn
   const first = (await issue([waiting!.reference])).body.certificates[0]!;
   const own = async () => (await mine("waiting")).certificates.map((c) => [c.number, c.status]);
   expect(await own()).toEqual([[first.number, "valid"]]);
-  await callApi("admin", "POST", `/admin/certificates/${first.number}/revoke`, { reason: "Name" });
+  await callApi("admin", "POST", `/certificates/${first.number}/revoke`, { reason: "Name" });
   expect(await own()).toEqual([[first.number, "revoked"]]);
   expect((await ready()).map((c) => c.reference)).toEqual([waiting!.reference]);
   await issue([waiting!.reference]);
@@ -140,7 +140,7 @@ it("lets an Administrator revoke one and issue it again with a new number", asyn
 });
 
 it("issues by itself when the course does not ask for approval", async () => {
-  const path = `/admin/online-courses/${law.code}`;
+  const path = `/online-courses/${law.code}`;
   const { course } = (await callApi<{ course: StudioCourseDetail }>("admin", "GET", path)).body;
   const saved = await callApi<{ course: StudioCourseDetail }>("admin", "PUT", `${path}/draft`, {
     version: course.version,
@@ -166,7 +166,7 @@ it("shows staff nothing of the online courses with the LMS off", async () => {
   const list = await callApi<{ certificates: AdminCertificate[] }>(
     "admin",
     "GET",
-    "/admin/certificates?pageSize=100",
+    "/certificates?pageSize=100",
   );
   expect(list.body.certificates.every((c) => c.kind === "batch")).toBe(true);
 });
@@ -190,14 +190,14 @@ it("never gives a number twice or loses a change when several happen at once", a
     issue(["CMP-2026-000002"]),
     issue(["ENR-2026-900036"]),
     issue(["ENR-2026-900036"]),
-    callApi("admin", "POST", "/admin/certificates/CERT-2026-00038/revoke", { reason: "Name" }),
+    callApi("admin", "POST", "/certificates/CERT-2026-00038/revoke", { reason: "Name" }),
   ]);
   expect(answers.map((a) => a.status).sort()).toEqual([200, 201, 201, 409]);
   const { certificates } = (
     await callApi<{ certificates: AdminCertificate[] }>(
       "admin",
       "GET",
-      "/admin/certificates?pageSize=100",
+      "/certificates?pageSize=100",
     )
   ).body;
   expect(new Set(certificates.map((c) => c.number)).size).toBe(certificates.length);
@@ -226,7 +226,7 @@ it("records the finished course when the student hands in again after a failure"
 }, 30_000);
 
 it("neither finishes a course nor takes a certificate away when steps are removed or added", async () => {
-  const path = `/admin/online-courses/${law.code}`;
+  const path = `/online-courses/${law.code}`;
   type Answer = { course: StudioCourseDetail };
   const publish = async (change: (course: StudioCourseDetail) => void) => {
     const { course } = (await callApi<Answer>("admin", "GET", path)).body;

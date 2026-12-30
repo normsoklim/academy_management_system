@@ -38,7 +38,7 @@ test("a member whose data cannot be loaded can try again", async ({ page }) => {
     const real = window.fetch;
     window.fetch = (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
-      const fail = url.endsWith("/api/me/enrollments") && !("backOnline" in window);
+      const fail = url.endsWith("/api/v1/me/enrollments") && !("backOnline" in window);
       return fail ? Promise.resolve(new Response("{}", { status: 500 })) : real(input, init);
     };
   });
@@ -57,7 +57,7 @@ test("Home stops showing the member's details after a logout in another tab", as
   await expect(page.getByText(/^STU-/)).toBeVisible();
   // Straight to the API, so this tab is not told, as when another tab logs out.
   const status = await page.evaluate(() =>
-    fetch("/api/auth/logout", { method: "POST", body: "{}" }).then((r) => r.status),
+    fetch("/api/v1/auth/logout", { method: "POST", body: "{}" }).then((r) => r.status),
   );
   expect(status).toBeLessThan(300);
   await page.getByRole("banner").getByRole("link", { name: "Contact" }).click();
@@ -81,7 +81,7 @@ test("Home never flashes the other look, from login to logout", async ({ page })
     const real = window.fetch;
     window.fetch = async (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
-      if (url.endsWith("/api/auth/me")) await new Promise((done) => setTimeout(done, 1500));
+      if (url.endsWith("/api/v1/auth/me")) await new Promise((done) => setTimeout(done, 1500));
       return real(input, init);
     };
   });
@@ -119,7 +119,7 @@ test("a failed membership check shows the public Home, not endless placeholders"
     const real = window.fetch;
     window.fetch = (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
-      const home = url.endsWith("/api/me/membership") && ++asked === 2;
+      const home = url.endsWith("/api/v1/memberships") && ++asked === 2;
       return home ? Promise.resolve(new Response("{}", { status: 500 })) : real(input, init);
     };
   });
@@ -135,7 +135,8 @@ for (const [who, email] of [
 ] as const) {
   test(`${who} keeps the public Home`, async ({ page }) => {
     if (email) await login(page, email);
-    const known = email === "pich.rathana@example.com" ? "**/api/me/membership" : "**/api/auth/me";
+    const known =
+      email === "pich.rathana@example.com" ? "**/api/v1/memberships" : "**/api/v1/auth/me";
     const answered = page.waitForResponse(known, { timeout: 8_000 }).catch(() => undefined);
     await page.goto("/en");
     await answered;

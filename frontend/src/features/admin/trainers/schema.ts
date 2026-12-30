@@ -5,8 +5,10 @@ import { COURSE_CATEGORIES } from "../courses/code";
 // T5.5: Admin trainer form validation. Error `message` values are keys under
 // Admin.trainers.form.errors; the form translates them.
 export const trainerFieldErrorKeys = [
-  "nameRequired",
-  "nameTooLong",
+  "firstNameRequired",
+  "firstNameTooLong",
+  "lastNameRequired",
+  "lastNameTooLong",
   "categoryInvalid",
   "headlineRequired",
   "headlineTooLong",
@@ -19,11 +21,15 @@ export const trainerFieldErrorKeys = [
   "credentialsTooMany",
   "credentialTooLong",
   "photoUrlInvalid",
+  "emailInvalid",
+  "phoneInvalid",
+  "experienceYearsInvalid",
   "invalid",
 ] as const;
 
 const fields = {
-  name: z.string().trim().min(1, "nameRequired").max(120, "nameTooLong"),
+  firstName: z.string().trim().min(1, "firstNameRequired").max(100, "firstNameTooLong"),
+  lastName: z.string().trim().min(1, "lastNameRequired").max(100, "lastNameTooLong"),
   category: z.enum(COURSE_CATEGORIES, { error: "categoryInvalid" }),
   headline: z.string().trim().min(1, "headlineRequired").max(150, "headlineTooLong"),
   role: z.string().trim().min(1, "roleRequired").max(120, "roleTooLong"),
@@ -31,9 +37,37 @@ const fields = {
   bio: z.string().trim().min(1, "bioRequired").max(2000, "bioTooLong"),
   // Uploaded photos come back from the upload endpoint as an https or root-relative URL.
   photoUrl: z
-    .string()
-    .regex(/^(https:\/\/|\/)\S+$/, "photoUrlInvalid")
+    .union([z.string().regex(/^(https:\/\/|\/)\S+$/, "photoUrlInvalid"), z.null()])
     .nullable(),
+  // Optional backend fields
+  gender: z.union([z.enum(["male", "female", "other"]), z.null()]).nullable(),
+  dateOfBirth: z.union([z.string(), z.null()]).nullable(),
+  email: z.union([z.string().email("emailInvalid"), z.null()]).nullable(),
+  phone: z
+    .union([
+      z
+        .string()
+        .regex(/^[0-9+\-\s()]*$/, "phoneInvalid")
+        .max(30),
+      z.null(),
+    ])
+    .nullable(),
+  address: z.union([z.string(), z.null()]).nullable(),
+  qualification: z.union([z.string().max(200), z.null()]).nullable(),
+  specialization: z.union([z.string().max(255), z.null()]).nullable(),
+  experienceYears: z
+    .union([
+      z
+        .number("experienceYearsInvalid")
+        .int("experienceYearsInvalid")
+        .min(0, "experienceYearsInvalid")
+        .max(60, "experienceYearsInvalid"),
+      z.null(),
+    ])
+    .nullable(),
+  employmentType: z.union([z.enum(["FULL_TIME", "PART_TIME", "CONTRACT"]), z.null()]).nullable(),
+  hireDate: z.union([z.string(), z.null()]).nullable(),
+  notes: z.union([z.string(), z.null()]).nullable(),
 };
 
 /** API request shape: credentials is a list of short lines. */

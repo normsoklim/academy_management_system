@@ -6,7 +6,7 @@ export async function downloadDocument(paymentId: string, documentId: string) {
   try {
     // apiFetch surfaces the error answers and renews the session; the browser then saves the PDF.
     await apiFetch(path);
-    window.location.assign(new URL(`/api${path}`, window.location.origin));
+    window.location.assign(new URL(`/api/v1${path}`, window.location.origin));
     return null;
   } catch (e) {
     const code = e instanceof ApiError ? (e.body as { code?: string } | null)?.code : undefined;
@@ -16,7 +16,7 @@ export async function downloadDocument(paymentId: string, documentId: string) {
 
 /** Fetches a file; apiFetch only reads JSON. `name` is the one the API gives it. */
 export async function fetchFile(path: string) {
-  const send = () => fetch(`/api${path}`, { credentials: "include" });
+  const send = () => fetch(`/api/v1${path}`, { credentials: "include" });
   let response = await send();
   if (response.status === 401) {
     await getMe(); // renews the session, or goes to the sign-in page

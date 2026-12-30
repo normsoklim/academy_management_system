@@ -5,7 +5,7 @@ import type { PriceCheckResult, PromoCode } from "@/features/admin/promotions/co
 import { codeStatus } from "./promo-codes";
 import { callApi, stubStores } from "./test-api";
 
-const BASE = "/admin/promo-codes";
+const BASE = "/promo-codes";
 const input = {
   code: "spring5",
   percentOff: null,
@@ -103,7 +103,7 @@ describe("promo codes mock", () => {
   });
 
   it("uses the rates saved in Settings", async () => {
-    const saved = await callApi("admin", "PATCH", "/admin/settings", { memberPercent: 30 });
+    const saved = await callApi("admin", "PATCH", "/settings", { memberPercent: 30 });
     expect(saved.status).toBe(200);
     expect((await check(null)).body.check.totalCents).toBe(2800);
     const list = await callApi<{ standing: { memberPercent: number } }>("admin", "GET", BASE);

@@ -16,7 +16,7 @@ async function api(method: string, path: string, email?: string, body?: unknown)
   const cookie = email ? `aa_access=1; aa_refresh=${encodeURIComponent(email)}` : "";
   const response = await getResponse(
     handlers,
-    new Request(`http://localhost/api${path}`, {
+    new Request(`http://localhost/api/v1${path}`, {
       method,
       headers: { "Content-Type": "application/json", cookie },
       body: body === undefined ? undefined : JSON.stringify(body),

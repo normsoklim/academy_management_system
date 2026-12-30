@@ -13,6 +13,7 @@ import { CATEGORY_STYLE } from "@/features/catalog/components/CourseParts";
 import {
   createAdminCourse,
   previewAdminCourseCode,
+  trainerName,
   type AdminCourse,
   type AdminTrainer,
 } from "@/lib/api/client";
@@ -154,7 +155,7 @@ export function NewBatchPanel({
               ) : null}
               {trainers.map((tr) => (
                 <option key={tr.id} value={tr.id}>
-                  {tr.name} · {tr.id}
+                  {trainerName(tr)} · {tr.id}
                 </option>
               ))}
             </select>

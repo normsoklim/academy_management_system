@@ -31,7 +31,7 @@ let refreshing: Promise<boolean> | null = null;
 
 /** One refresh at a time: parallel 401s share it. Only a 401 means signed out; an outage throws. */
 function refreshSession() {
-  refreshing ??= fetch("/api/auth/refresh", { method: "POST", credentials: "include" })
+  refreshing ??= fetch("/api/v1/auth/refresh", { method: "POST", credentials: "include" })
     .then((r) => {
       if (!r.ok && r.status !== 401) throw new ApiError(r.status, null);
       return r.ok;
@@ -47,12 +47,19 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     ).ready;
   }
   const send = () =>
-    fetch(`/api${path}`, {
+    fetch(`/api/v1${path}`, {
       ...init,
       credentials: "include",
       headers: { "Content-Type": "application/json", Accept: "application/json", ...init?.headers },
     });
-  let res = await send();
+  let res: Response;
+  try {
+    res = await send();
+  } catch {
+    // Retry once on transient network failure (e.g. backend cold start on first request).
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    res = await send();
+  }
   // T4.4: the access cookie lasts 15 minutes; renew it once, then give up.
   if (res.status === 401 && !NO_REFRESH.test(path)) {
     if (await refreshSession()) res = await send();
@@ -63,7 +70,13 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   const body: unknown = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, body);
   // Lets the admin sidebar refresh its counts after a saved change.
-  if (init?.method && path.startsWith("/admin/") && typeof window !== "undefined") {
+  if (
+    init?.method &&
+    /^\/(registrations|enrollments|payments|students|users|courses|trainers|events|inquiries|reports|dashboard|uploads)\b/.test(
+      path,
+    ) &&
+    typeof window !== "undefined"
+  ) {
     window.dispatchEvent(new Event("admin:changed"));
   }
   return body as T;
@@ -88,13 +101,28 @@ export type PublicEvent = Pick<
 >;
 export type PublicTrainer = Pick<
   AdminTrainer,
-  "id" | "name" | "category" | "headline" | "role" | "expertise" | "photoUrl"
+  "id" | "firstName" | "lastName" | "category" | "headline" | "role" | "expertise" | "photoUrl"
 >;
 export type FeaturedCourse = { code: string; title: string };
-export const getPublicEvents = () => apiFetch<{ events: PublicEvent[] }>("/events");
-export const getPublicTrainers = () => apiFetch<{ trainers: PublicTrainer[] }>("/trainers");
+// A wrong or wrapped payload must fail as an API error, so callers show their error state
+// instead of crashing on a missing list (for example while the backend route is still a draft).
+function listField<T>(body: unknown, key: string): T[] {
+  const value =
+    body !== null && typeof body === "object" ? (body as Record<string, unknown>)[key] : undefined;
+  if (!Array.isArray(value)) throw new ApiError(502, body);
+  return value as T[];
+}
+
+export const getPublicEvents = () =>
+  apiFetch<unknown>("/events").then((body) => ({ events: listField<PublicEvent>(body, "events") }));
+export const getPublicTrainers = () =>
+  apiFetch<unknown>("/trainers").then((body) => ({
+    trainers: listField<PublicTrainer>(body, "trainers"),
+  }));
 export const getFeaturedCourses = () =>
-  apiFetch<{ courses: FeaturedCourse[] }>("/courses?featured=true");
+  apiFetch<unknown>("/courses").then((body) => ({
+    courses: listField<FeaturedCourse>(body, "courses"),
+  }));
 /** `path` is `/courses` with catalog filters, or `/courses/:code`. */
 export const getCourseUpdates = (path: string) =>
   apiFetch<{ courses: CourseUpdate[]; totalPages: number } | { course: CourseUpdate }>(path).then(
@@ -109,12 +137,13 @@ export const getCourseUpdates = (path: string) =>
 const post = <T = unknown>(path: string, body: unknown) =>
   apiFetch<T>(path, { method: "POST", body: JSON.stringify(body) });
 
-export const login = (input: LoginInput) => post("/auth/login", input);
+export const login = (input: LoginInput) =>
+  post<{ user: SessionUser }>("/auth/login", { email: input.email, password: input.password });
 export const registerAccount = (input: RegisterRequest & { locale: string }) =>
   post("/auth/register", input);
 export const verifyEmail = (token: string) => post("/auth/verify-email", { token });
 export const resendVerification = (email: string, locale: string) =>
-  post("/auth/verify-email/resend", { email, locale });
+  post("/auth/resend-verification", { email, locale });
 export const forgotPassword = (email: string, locale: string) =>
   post("/auth/forgot-password", { email, locale });
 export const resetPassword = (token: string, password: string) =>
@@ -139,9 +168,9 @@ export type StudentProfile = {
   organization: string;
   position: string;
 };
-export const getProfile = () => apiFetch<{ profile: StudentProfile }>("/me/profile");
+export const getProfile = () => apiFetch<{ profile: StudentProfile }>("/auth/me");
 export const updateProfile = (input: ProfileInput) =>
-  apiFetch<{ profile: StudentProfile }>("/me/profile", {
+  apiFetch<{ profile: StudentProfile }>("/auth/me", {
     method: "PATCH",
     body: JSON.stringify(input),
   });
@@ -181,21 +210,19 @@ export type AdminRegistration = {
 export const getAdminRegistrations = (filters: Record<string, string>) => {
   const query = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
   return apiFetch<{ registrations: AdminRegistration[] }>(
-    `/admin/registrations${query ? `?${query}` : ""}`,
+    `/enrollments${query ? `?${query}` : ""}`,
   );
 };
 export const getAdminRegistration = (reference: string) =>
-  apiFetch<{ registration: AdminRegistration }>(
-    `/admin/registrations/${encodeURIComponent(reference)}`,
-  );
+  apiFetch<{ registration: AdminRegistration }>(`/enrollments/${encodeURIComponent(reference)}`);
 export const setAdminRegistrationStatus = (
   reference: string,
   status: Exclude<EnrollmentStatus, "pending">,
 ) =>
-  apiFetch<{ registration: AdminRegistration }>(
-    `/admin/registrations/${encodeURIComponent(reference)}`,
-    { method: "PATCH", body: JSON.stringify({ status }) },
-  );
+  apiFetch<{ registration: AdminRegistration }>(`/enrollments/${encodeURIComponent(reference)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
 
 // Admin students (T5.7). Admins and Coordinators; search and CSV run in the browser.
 export type AdminStudent = Pick<
@@ -209,10 +236,10 @@ export type AdminStudentEnrollment = Pick<
   /** Phase 2 (P2.5-03): null until the first session of the batch has ended. */
   attendanceRate?: number | null;
 };
-export const getAdminStudents = () => apiFetch<{ students: AdminStudent[] }>("/admin/students");
+export const getAdminStudents = () => apiFetch<{ students: AdminStudent[] }>("/students");
 export const getAdminStudent = (studentId: string) =>
   apiFetch<{ student: AdminStudent; enrollments: AdminStudentEnrollment[] }>(
-    `/admin/students/${encodeURIComponent(studentId)}`,
+    `/students/${encodeURIComponent(studentId)}`,
   );
 
 // Student account (T4.8) and linking past guest enrollments (T4.9).
@@ -254,11 +281,11 @@ export type AdminUser = {
   role: StaffRole;
   createdAt: string;
 };
-export const getStaffUsers = () => apiFetch<{ users: AdminUser[] }>("/admin/users");
+export const getStaffUsers = () => apiFetch<{ users: AdminUser[] }>("/users");
 export const createStaffUser = (input: CreateStaffInput) =>
-  post<{ user: AdminUser }>("/admin/users", input);
+  post<{ user: AdminUser }>("/users", input);
 export const deleteStaffUser = (id: string) =>
-  apiFetch<null>(`/admin/users/${encodeURIComponent(id)}`, { method: "DELETE" });
+  apiFetch<null>(`/users/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 // Admin courses and webinars (T5.3/T5.4 draft). Staff can read and edit drafts; Admin-only
 // actions publish, archive and soft delete (D4).
@@ -291,9 +318,9 @@ export type AdminCourse = {
   updatedAt: string;
 };
 export type AdminCourseInput = CourseRequestInput;
-export const getAdminCourses = () => apiFetch<{ courses: AdminCourse[] }>("/admin/courses");
+export const getAdminCourses = () => apiFetch<{ courses: AdminCourse[] }>("/courses");
 export const getAdminCourse = (id: string) =>
-  apiFetch<{ course: AdminCourse }>(`/admin/courses/${encodeURIComponent(id)}`);
+  apiFetch<{ course: AdminCourse }>(`/courses/${encodeURIComponent(id)}`);
 export const previewAdminCourseCode = (input: {
   category: CourseCategory;
   level: CourseLevel;
@@ -306,41 +333,47 @@ export const previewAdminCourseCode = (input: {
     year: String(input.year),
   });
   if (input.part !== null) params.set("part", String(input.part));
-  return apiFetch<{ code: string }>(`/admin/courses/code-preview?${params.toString()}`);
+  return apiFetch<{ code: string }>(`/courses/code-preview?${params.toString()}`);
 };
 export const createAdminCourse = (input: AdminCourseInput) =>
-  post<{ course: AdminCourse }>("/admin/courses", input);
+  post<{ course: AdminCourse }>("/courses", input);
 export const updateAdminCourse = (id: string, input: AdminCourseInput) =>
-  apiFetch<{ course: AdminCourse }>(`/admin/courses/${encodeURIComponent(id)}`, {
+  apiFetch<{ course: AdminCourse }>(`/courses/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(input),
   });
 export const publishAdminCourse = (id: string) =>
-  post<{ course: AdminCourse }>(`/admin/courses/${encodeURIComponent(id)}/publish`, {});
+  post<{ course: AdminCourse }>(`/courses/${encodeURIComponent(id)}/publish`, {});
 export const archiveAdminCourse = (id: string) =>
-  post<{ course: AdminCourse }>(`/admin/courses/${encodeURIComponent(id)}/archive`, {});
+  post<{ course: AdminCourse }>(`/courses/${encodeURIComponent(id)}/archive`, {});
 export const deleteAdminCourse = (id: string) =>
-  apiFetch<null>(`/admin/courses/${encodeURIComponent(id)}`, { method: "DELETE" });
+  apiFetch<null>(`/courses/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 // Admin trainers (T5.5 draft). Admins and Coordinators manage trainer profiles; the API
 // generates the TRN- ID on create. Photos upload straight to storage with a presigned URL.
 export type AdminTrainer = TrainerRequestInput & {
   id: string;
+  trainerCode: string;
   createdAt: string;
   updatedAt: string;
+  status: string;
 };
-export const getAdminTrainers = () => apiFetch<{ trainers: AdminTrainer[] }>("/admin/trainers");
+export const trainerName = ({
+  firstName,
+  lastName,
+}: Pick<AdminTrainer, "firstName" | "lastName">) => `${firstName} ${lastName}`.trim();
+export const getAdminTrainers = () => apiFetch<{ trainers: AdminTrainer[] }>("/trainers");
 export const getAdminTrainer = (id: string) =>
-  apiFetch<{ trainer: AdminTrainer }>(`/admin/trainers/${encodeURIComponent(id)}`);
+  apiFetch<{ trainer: AdminTrainer }>(`/trainers/${encodeURIComponent(id)}`);
 export const createAdminTrainer = (input: TrainerRequestInput) =>
-  post<{ trainer: AdminTrainer }>("/admin/trainers", input);
+  post<{ trainer: AdminTrainer }>("/trainers", input);
 export const updateAdminTrainer = (id: string, input: TrainerRequestInput) =>
-  apiFetch<{ trainer: AdminTrainer }>(`/admin/trainers/${encodeURIComponent(id)}`, {
+  apiFetch<{ trainer: AdminTrainer }>(`/trainers/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(input),
   });
 export const deleteAdminTrainer = (id: string) =>
-  apiFetch<null>(`/admin/trainers/${encodeURIComponent(id)}`, { method: "DELETE" });
+  apiFetch<null>(`/trainers/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 // Admin events (T5.8a draft). Admins and Coordinators; the API makes the slug on create and
 // keeps it after edits, so shared links keep working.
@@ -350,18 +383,18 @@ export type AdminEvent = EventRequestInput & {
   createdAt: string;
   updatedAt: string;
 };
-export const getAdminEvents = () => apiFetch<{ events: AdminEvent[] }>("/admin/events");
+export const getAdminEvents = () => apiFetch<{ events: AdminEvent[] }>("/events");
 export const getAdminEvent = (id: string) =>
-  apiFetch<{ event: AdminEvent }>(`/admin/events/${encodeURIComponent(id)}`);
+  apiFetch<{ event: AdminEvent }>(`/events/${encodeURIComponent(id)}`);
 export const createAdminEvent = (input: EventRequestInput) =>
-  post<{ event: AdminEvent }>("/admin/events", input);
+  post<{ event: AdminEvent }>("/events", input);
 export const updateAdminEvent = (id: string, input: EventRequestInput) =>
-  apiFetch<{ event: AdminEvent }>(`/admin/events/${encodeURIComponent(id)}`, {
+  apiFetch<{ event: AdminEvent }>(`/events/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(input),
   });
 export const deleteAdminEvent = (id: string) =>
-  apiFetch<null>(`/admin/events/${encodeURIComponent(id)}`, { method: "DELETE" });
+  apiFetch<null>(`/events/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 // Admin inquiries (T5.8b draft). Admins and Coordinators read and close/reopen contact messages.
 export type AdminInquiry = {
@@ -379,12 +412,12 @@ export type AdminInquiry = {
 };
 export const getAdminInquiries = (filters: Record<string, string>) => {
   const query = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
-  return apiFetch<{ inquiries: AdminInquiry[] }>(`/admin/inquiries${query ? `?${query}` : ""}`);
+  return apiFetch<{ inquiries: AdminInquiry[] }>(`/inquiries${query ? `?${query}` : ""}`);
 };
 export const getAdminInquiry = (id: string) =>
-  apiFetch<{ inquiry: AdminInquiry }>(`/admin/inquiries/${encodeURIComponent(id)}`);
+  apiFetch<{ inquiry: AdminInquiry }>(`/inquiries/${encodeURIComponent(id)}`);
 export const setAdminInquiryStatus = (id: string, status: InquiryStatus) =>
-  apiFetch<{ inquiry: AdminInquiry }>(`/admin/inquiries/${encodeURIComponent(id)}`, {
+  apiFetch<{ inquiry: AdminInquiry }>(`/inquiries/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify({ status }),
   });
@@ -399,7 +432,7 @@ export type {
 } from "@/features/admin/reports/compute";
 export const getAdminReports = (filters: Record<string, string>) => {
   const query = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
-  return apiFetch<AdminReport>(`/admin/reports${query ? `?${query}` : ""}`);
+  return apiFetch<AdminReport>(`/reports${query ? `?${query}` : ""}`);
 };
 
 // Admin dashboard (T5.11 draft). Admins and Coordinators.
@@ -409,12 +442,12 @@ export type {
   AdminDashboardCounts,
   AdminDashboardRegistration,
 } from "@/features/admin/dashboard/compute";
-export const getAdminDashboard = () => apiFetch<AdminDashboard>("/admin/dashboard");
+export const getAdminDashboard = () => apiFetch<AdminDashboard>("/dashboard");
 
 /** Asks for a presigned upload URL, then PUTs the file there; returns the photo's public URL. */
 export async function uploadTrainerPhoto(file: File) {
   const { uploadUrl, photoUrl } = await post<{ uploadUrl: string; photoUrl: string }>(
-    "/admin/uploads/trainer-photo",
+    "/uploads/trainer-photo",
     { contentType: file.type, size: file.size },
   );
   const res = await fetch(uploadUrl, {
@@ -432,3 +465,48 @@ export const requestEnrollmentLink = () =>
 export type LinkConfirmResult = { linked: number };
 export const confirmEnrollmentLink = (code: string) =>
   post<LinkConfirmResult>("/me/link-enrollments/confirm", { code });
+
+// ---------------------------------------------------------------------------
+// Roles and permissions (T4.4). Fetched from the backend API instead of static
+// data, so permission and role changes in the database take effect without a
+// redeploy. The backend wraps successful responses in { success, data, ... };
+// these helpers unwrap the `data` field.
+// ---------------------------------------------------------------------------
+
+export type BackendRole = {
+  id: string;
+  name: string;
+  code: string;
+  description: string | null;
+  isSystem: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type BackendPermission = {
+  id: string;
+  name: string;
+  code: string;
+  module: string;
+  description: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+async function apiData<T>(path: string): Promise<T> {
+  const body = await apiFetch<{ data: T }>(path);
+  return body.data;
+}
+
+/** All roles in the system, used to build the staff role list and role pickers. */
+export const getRoles = () => apiData<BackendRole[]>("/roles");
+
+/** All atomic permissions, used to build the permission → role grant map. */
+export const getPermissions = () => apiData<BackendPermission[]>("/permissions");
+
+/** The permissions granted to a single role, keyed by role id. */
+export const getRolePermissions = (roleId: string) =>
+  apiData<{ role: BackendRole; permissions: BackendPermission[] }>(
+    `/permissions/roles/${encodeURIComponent(roleId)}`,
+  );

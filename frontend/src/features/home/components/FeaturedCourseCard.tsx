@@ -13,8 +13,7 @@ type LoadState =
   | { key: string; status: "error" }
   | { key: string; status: "ready"; course: FeaturedCourse | null };
 
-// T2.4b: the hero featured course comes from GET /api/courses?featured=true.
-// Keeps the card's footprint while loading so the hero does not shift.
+// T2.4b: the hero featured course comes from GET /api/courses.
 export function FeaturedCourseCard() {
   const t = useTranslations("Home.hero");
   const [loaded, setLoaded] = useState<LoadState | null>(null);

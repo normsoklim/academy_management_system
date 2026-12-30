@@ -135,14 +135,13 @@ export type CourseResults = Pick<StudioCourse, "code" | "title" | "learners" | "
   }[];
 };
 
-const path = (code: string) => `/admin/online-courses/${encodeURIComponent(code)}`;
+const path = (code: string) => `/online-courses/${encodeURIComponent(code)}`;
 const send = <T>(url: string, method: "POST" | "PUT", body: unknown) =>
   apiFetch<T>(url, { method, body: JSON.stringify(body) });
 type Answer = { course: StudioCourseDetail };
 
 /** A trainer gets their own courses; Trainer Management and the Administrator get all of them. */
-export const getStudioCourses = () =>
-  apiFetch<{ courses: ListedCourse[] }>("/admin/online-courses");
+export const getStudioCourses = () => apiFetch<{ courses: ListedCourse[] }>("/online-courses");
 export const getStudioCourse = (code: string) => apiFetch<Answer>(path(code));
 export const saveDraft = (code: string, draft: CourseDraft) =>
   send<Answer>(`${path(code)}/draft`, "PUT", draft);

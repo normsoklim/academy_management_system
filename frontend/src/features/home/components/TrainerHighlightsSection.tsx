@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { CATEGORY_STYLE } from "@/features/catalog/components/CourseParts";
 import { errorStatus } from "@/features/auth/components/FormParts";
 import { Link } from "@/i18n/navigation";
-import { getPublicTrainers, type PublicTrainer } from "@/lib/api/client";
+import { getPublicTrainers, trainerName, type PublicTrainer } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
 type LoadState =
@@ -110,7 +110,8 @@ export function TrainerHighlightsSection() {
 function TrainerPreview({ trainer }: { trainer: PublicTrainer }) {
   const t = useTranslations("Home.trainerHighlights");
   const style = CATEGORY_STYLE[trainer.category];
-  const initials = trainer.name
+  const name = trainerName(trainer);
+  const initials = name
     .replace(/^(Dr\.|Mr\.|Ms\.|Mrs\.)\s+/i, "")
     .split(/\s+/)
     .slice(0, 2)
@@ -137,12 +138,12 @@ function TrainerPreview({ trainer }: { trainer: PublicTrainer }) {
             {trainer.category}
           </span>
         </div>
-        <h3 className="mt-4 text-lg leading-tight font-bold">{trainer.name}</h3>
+        <h3 className="mt-4 text-lg leading-tight font-bold">{name}</h3>
         <p className="mt-1 text-sm font-semibold text-white/80">{trainer.headline}</p>
         <p className="mt-3 text-sm text-white/65">{trainer.role}</p>
         <Link
           href={`/trainers/${trainer.id}`}
-          aria-label={t("viewProfileOf", { name: trainer.name })}
+          aria-label={t("viewProfileOf", { name })}
           className="group mt-auto inline-flex items-center gap-2 self-start pt-5 text-sm font-bold outline-none focus-visible:ring-3 focus-visible:ring-white/50"
         >
           <span className="underline decoration-white/40 underline-offset-4 transition-colors duration-300 group-hover:decoration-white">

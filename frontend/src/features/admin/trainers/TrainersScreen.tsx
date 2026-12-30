@@ -17,6 +17,7 @@ import {
   getAdminCourse,
   getAdminCourses,
   getAdminTrainers,
+  trainerName,
   updateAdminCourse,
   type AdminCourse,
   type AdminTrainer,
@@ -56,8 +57,10 @@ export function TrainersScreen() {
       ([{ trainers }, { courses }]) => {
         if (!active) return;
         const now = Date.now();
-        setCourses(courses.filter((c) => c.status !== "archived" && Date.parse(c.endsAt) >= now));
-        setState({ status: "ready", trainers });
+        setCourses(
+          (courses ?? []).filter((c) => c.status !== "archived" && Date.parse(c.endsAt) >= now),
+        );
+        setState({ status: "ready", trainers: trainers ?? [] });
       },
       (e) => {
         // A 401 is already redirecting to login from apiFetch; keep the loading state until then.
@@ -69,14 +72,15 @@ export function TrainersScreen() {
     };
   }, [attempt]);
 
-  const trainers = useMemo(() => (state.status === "ready" ? state.trainers : []), [state]);
+  const trainers = useMemo(() => (state.status === "ready" ? (state.trainers ?? []) : []), [state]);
   const assigned = courses.filter((c) => c.trainerId).length;
 
   // Cards replace the table body; the columns still drive search and the loading and empty rows.
   const columns = useMemo(
     () =>
       columnHelper.columns([
-        columnHelper.accessor("name", { header: tTrainers("columns.name") }),
+        columnHelper.accessor("firstName", { header: tTrainers("columns.firstName") }),
+        columnHelper.accessor("lastName", { header: tTrainers("columns.lastName") }),
         columnHelper.accessor("id", { header: tTrainers("columns.id") }),
         columnHelper.accessor("category", { header: tTrainers("columns.category") }),
         columnHelper.accessor("role", { header: tTrainers("columns.role") }),
@@ -87,7 +91,8 @@ export function TrainersScreen() {
   const csvColumns = useMemo<CsvColumn<AdminTrainer>[]>(
     () => [
       { header: tTrainers("columns.id"), value: (tr) => tr.id },
-      { header: tTrainers("columns.name"), value: (tr) => tr.name },
+      { header: tTrainers("columns.firstName"), value: (tr) => tr.firstName },
+      { header: tTrainers("columns.lastName"), value: (tr) => tr.lastName },
       { header: tTrainers("columns.category"), value: (tr) => tr.category },
       { header: tTrainers("columns.role"), value: (tr) => tr.role },
     ],
@@ -217,11 +222,11 @@ function TrainerCard({
     <article className={cn(ADMIN_PANEL, "flex h-full flex-col px-6 py-5")}>
       <div className="flex items-center gap-3.5">
         <TrainerAvatar
-          trainer={trainer}
+          trainer={{ name: trainerName(trainer), photoUrl: trainer.photoUrl }}
           className={cn("size-13 rounded-lg text-[17px]", style.soft, style.text)}
         />
         <div className="min-w-0">
-          <h2 className="text-[17px] leading-snug font-bold">{trainer.name}</h2>
+          <h2 className="text-[17px] leading-snug font-bold">{trainerName(trainer)}</h2>
           <p className="mt-0.5 font-mono text-[11px] text-admin-muted">{trainer.id}</p>
         </div>
         <span
@@ -255,13 +260,16 @@ function TrainerCard({
       <div className="mt-auto pt-3.5">
         {logins.enabled && (
           <div className="border-t border-admin-line py-3">
-            <TrainerAccess trainer={trainer} logins={logins} />
+            <TrainerAccess
+              trainer={{ id: trainer.id, name: trainerName(trainer) }}
+              logins={logins}
+            />
           </div>
         )}
         <div className="flex items-center justify-between gap-3 border-t border-admin-line pt-3 text-[12px] font-bold text-admin-brand">
           <NextLink
             href={`/admin/trainers/${encodeURIComponent(trainer.id)}`}
-            aria-label={tTrainers("openLabel", { name: trainer.name })}
+            aria-label={tTrainers("openLabel", { name: trainerName(trainer) })}
             className="hover:underline"
           >
             {tTrainers("card.edit")}
@@ -291,6 +299,7 @@ function NeedsTrainer({
   const tTrainers = useTranslations("Admin.trainers");
   const { user } = useSession();
   const [assigned, setAssigned] = useState<AdminCourse | null>(null);
+  const assignedTrainer = trainers.find((tr) => tr.id === assigned?.trainerId);
   const statusRef = useRef<HTMLParagraphElement>(null);
   // Next keeps this page mounted after leaving it, so an old message would show on the next visit.
   useEffect(() => () => setAssigned(null), []);
@@ -309,7 +318,7 @@ function NeedsTrainer({
       >
         {assigned &&
           tTrainers("needs.assigned", {
-            name: trainers.find((tr) => tr.id === assigned.trainerId)?.name ?? assigned.trainerId!,
+            name: assignedTrainer ? trainerName(assignedTrainer) : assigned.trainerId!,
             code: assigned.code,
           })}
       </p>
@@ -417,7 +426,7 @@ function AssignTrainer({
         <option value="">{tTrainers("needs.choose")}</option>
         {trainers.map((tr) => (
           <option key={tr.id} value={tr.id}>
-            {tr.name} · {tr.category}
+            {trainerName(tr)} · {tr.category}
           </option>
         ))}
       </select>

@@ -6,7 +6,7 @@ import type { Membership } from "@/features/membership/api";
 import { callApi, stubStores } from "./test-api";
 
 const list = async (query = "") =>
-  (await callApi<MyPaymentsPage>("student", "GET", `/me/payments${query}`)).body;
+  (await callApi<MyPaymentsPage>("student", "GET", `/payments${query}`)).body;
 const wait = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000);
 
 beforeEach(() => {
@@ -33,7 +33,7 @@ it("lists the student's own course payments with their documents, newest first",
 
 it("offers the pay link until the money arrives, without opening the checkout again", async () => {
   const { membership } = (
-    await callApi<{ membership: Membership }>("student", "POST", "/me/membership", {})
+    await callApi<{ membership: Membership }>("student", "POST", "/memberships/purchase", {})
   ).body;
   await callApi(null, "POST", "/payments", { payToken: membership.payToken, method: "khqr" });
   const newest = async () => (await list("?type=membership")).payments[0];

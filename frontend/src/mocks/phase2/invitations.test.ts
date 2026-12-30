@@ -53,7 +53,7 @@ async function call(
 ) {
   const response = await getResponse(
     from,
-    new Request(`http://localhost/api${path}`, {
+    new Request(`http://localhost/api/v1${path}`, {
       method,
       headers: {
         "Content-Type": "application/json",
@@ -68,15 +68,15 @@ async function call(
 }
 
 const invite = (n: number, email: string, as = "admin") =>
-  call(as, "POST", `/admin/trainers/TRN-2026-0000${n}/invitation`, { email, locale: "en" });
+  call(as, "POST", `/trainers/TRN-2026-0000${n}/invitation`, { email, locale: "en" });
 const accept = (n: number, password = "password456") =>
   call(null, "POST", "/auth/accept-invitation", { token: `demo-TRN-2026-0000${n}`, password });
 const login = async (n: number) =>
   (
-    (await call("admin", "GET", "/admin/trainer-accounts")).body as { accounts: TrainerAccount[] }
+    (await call("admin", "GET", "/trainer-accounts")).body as { accounts: TrainerAccount[] }
   ).accounts.find((a) => a.trainerId === `TRN-2026-0000${n}`)!;
 const remove = (n: number) =>
-  call("admin", "DELETE", `/admin/trainers/TRN-2026-0000${n}`, undefined, handlers);
+  call("admin", "DELETE", `/trainers/TRN-2026-0000${n}`, undefined, handlers);
 
 describe("trainer invitation mocks", () => {
   it("is for the Admin only", async () => {
@@ -86,7 +86,7 @@ describe("trainer invitation mocks", () => {
       ["trainer", 403],
       [null, 401],
     ] as const) {
-      expect((await call(as, "GET", "/admin/trainer-accounts")).status).toBe(status);
+      expect((await call(as, "GET", "/trainer-accounts")).status).toBe(status);
       expect((await invite(5, "new@example.com", as ?? "")).status).toBe(status);
     }
   });

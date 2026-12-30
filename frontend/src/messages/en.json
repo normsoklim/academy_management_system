@@ -1439,6 +1439,7 @@
       "coordinator": "Trainer Management",
       "finance": "Accountant",
       "admin": "Administrator",
+      "superadmin": "Super Admin",
       "student": "Student"
     },
     "signedOut": {
@@ -1903,6 +1904,8 @@
       "columns": {
         "photo": "Photo",
         "id": "Trainer ID",
+        "firstName": "First name",
+        "lastName": "Last name",
         "name": "Name",
         "category": "Category",
         "role": "Role",
@@ -1929,10 +1932,9 @@
         "sections": {
           "profile": "Profile",
           "photo": "Photo",
-          "about": "About"
+          "about": "About",
+          "details": "Details for staff"
         },
-        "name": "Full name with title",
-        "namePlaceholder": "e.g. Ms. LIM Sopheap",
         "category": "Main category",
         "headline": "Headline",
         "headlinePlaceholder": "e.g. People lead at Example Co., Ltd",
@@ -1955,8 +1957,6 @@
         "submitting": "Saving…",
         "cancel": "Cancel",
         "errors": {
-          "nameRequired": "Enter the trainer's name.",
-          "nameTooLong": "Keep the name under 120 characters.",
           "categoryInvalid": "Choose a category.",
           "headlineRequired": "Enter a headline.",
           "headlineTooLong": "Keep the headline under 150 characters.",
@@ -1976,8 +1976,47 @@
           "forbidden": "You do not have permission to manage trainers.",
           "notFound": "This trainer no longer exists. They may have been deleted.",
           "genericTitle": "Something went wrong",
-          "genericText": "Your changes were not saved. Try again in a moment."
-        }
+          "genericText": "Your changes were not saved. Try again in a moment.",
+          "firstNameRequired": "Enter the trainer's first name.",
+          "firstNameTooLong": "Keep the first name under 100 characters.",
+          "lastNameRequired": "Enter the trainer's last name.",
+          "lastNameTooLong": "Keep the last name under 100 characters.",
+          "emailInvalid": "Enter a valid email address.",
+          "phoneInvalid": "Enter a valid phone number.",
+          "experienceYearsInvalid": "Enter a whole number from 0 to 60."
+        },
+        "firstName": "First name with title",
+        "firstNamePlaceholder": "e.g. Ms. LIM",
+        "lastName": "Last name",
+        "lastNamePlaceholder": "e.g. Sopheap",
+        "email": "Email",
+        "emailPlaceholder": "e.g. trainer@example.com",
+        "phone": "Phone",
+        "phonePlaceholder": "e.g. 012-000-000",
+        "qualification": "Qualification",
+        "qualificationPlaceholder": "e.g. MBA",
+        "specialization": "Specialization",
+        "specializationPlaceholder": "e.g. Labour law",
+        "experienceYears": "Years of experience",
+        "experienceYearsPlaceholder": "e.g. 10",
+        "employmentType": "Employment type",
+        "selectEmploymentType": "Not set",
+        "employmentTypes": {
+          "FULL_TIME": "Full time",
+          "PART_TIME": "Part time",
+          "CONTRACT": "Contract"
+        },
+        "hireDate": "Hire date",
+        "dateOfBirth": "Date of birth",
+        "gender": "Gender",
+        "selectGender": "Not set",
+        "genders": {
+          "male": "Male",
+          "female": "Female",
+          "other": "Other"
+        },
+        "address": "Address",
+        "notes": "Notes"
       },
       "delete": {
         "action": "Delete trainer",

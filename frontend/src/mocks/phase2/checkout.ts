@@ -466,7 +466,7 @@ const readBody = async (request: Request) =>
 const noLink = () => problem(404, "pay_link_not_found");
 
 export const checkoutHandlers: RequestHandler[] = [
-  http.get("/api/pay/:payToken", async ({ params }) => {
+  http.get("/api/v1/pay/:payToken", async ({ params }) => {
     await delay(300);
     return oneAtATime(async () => {
       const order = await findOrder(params.payToken);
@@ -476,7 +476,7 @@ export const checkoutHandlers: RequestHandler[] = [
     });
   }),
 
-  http.post("/api/payments", async ({ request }) => {
+  http.post("/api/v1/payments", async ({ request }) => {
     const { payToken, method } = await readBody(request);
     if (method !== "khqr" && method !== "bank_transfer")
       return fieldErrors({ method: "methodInvalid" });
@@ -487,7 +487,7 @@ export const checkoutHandlers: RequestHandler[] = [
     });
   }),
 
-  http.post("/api/uploads/payment-proof", async ({ request }) => {
+  http.post("/api/v1/uploads/payment-proof", async ({ request }) => {
     const { payToken, contentType, size } = await readBody(request);
     await delay(300);
     return oneAtATime(async () => {
@@ -504,7 +504,7 @@ export const checkoutHandlers: RequestHandler[] = [
     });
   }),
 
-  http.post("/api/payments/transfer", async ({ request }) => {
+  http.post("/api/v1/payments/transfer", async ({ request }) => {
     const body = await readBody(request);
     await delay(400);
     return oneAtATime(async () => {

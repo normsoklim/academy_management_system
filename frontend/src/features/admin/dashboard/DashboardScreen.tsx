@@ -13,11 +13,12 @@ import { REGISTRATION_STATUSES } from "@/features/admin/registrations/rules";
 import { errorStatus } from "@/features/auth/components/FormParts";
 import { CATEGORY_STYLE } from "@/features/catalog/components/CourseParts";
 import {
-  getAdminDashboard,
   type AdminDashboard,
   type AdminDashboardCounts,
   type EnrollmentStatus,
 } from "@/lib/api/client";
+import { getAdminCourses, getAdminRegistrations } from "@/lib/api/client";
+import { buildAdminDashboard } from "./compute";
 import { cn } from "@/lib/utils";
 
 import {
@@ -74,9 +75,16 @@ export function DashboardScreen() {
 
   useEffect(() => {
     let active = true;
-    getAdminDashboard().then(
-      (dashboard) => {
-        if (active) setLoaded({ key: requestKey, status: "ready", dashboard });
+    const now = new Date().toISOString();
+    Promise.all([getAdminRegistrations({}), getAdminCourses()]).then(
+      ([registrationsRes, coursesRes]) => {
+        if (!active) return;
+        const dashboard = buildAdminDashboard({
+          courses: coursesRes.courses,
+          registrations: registrationsRes.registrations,
+          now,
+        });
+        setLoaded({ key: requestKey, status: "ready", dashboard });
       },
       (e) => {
         // A 401 is already redirecting to login from apiFetch; keep loading until then.

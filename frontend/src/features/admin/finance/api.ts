@@ -28,7 +28,7 @@ export type Mismatch = {
 };
 export type ReconciliationDetail = { reconciliation: Reconciliation; mismatches: Mismatch[] };
 
-const base = "/admin/reconciliations";
+const base = "/reconciliations";
 
 export const getReconciliations = () => fetchAllPages<Reconciliation>(base, "reconciliations");
 export const getReconciliation = (id: string) =>

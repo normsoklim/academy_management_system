@@ -14,6 +14,7 @@ import {
   recordAudit,
   requirePermission,
 } from "./store";
+import { sessionExpired, unauthorized, wantsStaffList } from "../session";
 
 const SETTINGS_SEED: SettingsResponse = {
   settings: {
@@ -117,14 +118,14 @@ function matches(entry: AuditEntry, params: URLSearchParams) {
 }
 
 export const systemHandlers: RequestHandler[] = [
-  http.get("/api/admin/settings", async ({ cookies }) => {
+  http.get("/api/v1/settings", async ({ cookies }) => {
     await delay(300);
     const me = await requirePermission(cookies, "system.manage");
     if (me instanceof Response) return me;
     return HttpResponse.json(await settingsStore.read());
   }),
 
-  http.patch("/api/admin/settings", async ({ cookies, request }) => {
+  http.patch("/api/v1/settings", async ({ cookies, request }) => {
     const me = await requirePermission(cookies, "system.manage");
     if (me instanceof Response) return me;
     const parsed = settingsSchema.partial().safeParse(await request.json().catch(() => null));
@@ -156,19 +157,19 @@ export const systemHandlers: RequestHandler[] = [
     return HttpResponse.json(next);
   }),
 
-  http.get("/api/membership/plan", async () => {
+  http.get("/api/v1/subscription-plans", async ({ cookies }) => {
+    if (!(await wantsStaffList(cookies, "memberships.manage"))) return;
+    await delay(300);
+    return HttpResponse.json({ plan: await planStore.read() });
+  }),
+
+  http.get("/api/v1/subscription-plans", async ({ cookies }) => {
+    if (sessionExpired(cookies)) return unauthorized();
     await delay(300);
     return HttpResponse.json({ plan: await publicPlan() });
   }),
 
-  http.get("/api/admin/membership-plan", async ({ cookies }) => {
-    await delay(300);
-    const me = await requirePermission(cookies, "memberships.manage");
-    if (me instanceof Response) return me;
-    return HttpResponse.json({ plan: await planStore.read() });
-  }),
-
-  http.post("/api/admin/membership-plan/prices", async ({ cookies, request }) => {
+  http.post("/api/v1/subscription-plans/prices", async ({ cookies, request }) => {
     const me = await requirePermission(cookies, "memberships.manage");
     if (me instanceof Response) return me;
     const parsed = planPriceSchema.safeParse(await request.json().catch(() => null));
@@ -190,7 +191,7 @@ export const systemHandlers: RequestHandler[] = [
     return HttpResponse.json({ plan: { ...plan, prices } }, { status: 201 });
   }),
 
-  http.get("/api/admin/audit-log", async ({ cookies, request }) => {
+  http.get("/api/v1/audit-logs", async ({ cookies, request }) => {
     await delay(300);
     const me = await requirePermission(cookies, "system.manage");
     if (me instanceof Response) return me;

@@ -1,4 +1,9 @@
-import type { AdminCourse, AdminEvent, AdminTrainer } from "@/lib/api/client";
+import {
+  trainerName,
+  type AdminCourse,
+  type AdminEvent,
+  type AdminTrainer,
+} from "@/lib/api/client";
 
 import type { CourseCategory } from "../courses/code";
 
@@ -60,7 +65,7 @@ export function formatTimeRange(startsAt: string, endsAt: string) {
 export function buildItems(
   events: AdminEvent[],
   courses: AdminCourse[],
-  trainers: Pick<AdminTrainer, "id" | "name">[],
+  trainers: Pick<AdminTrainer, "id" | "firstName" | "lastName">[],
   now = Date.now(),
 ): CalendarItem[] {
   const past = (endsAt: string) => Date.parse(endsAt) < now;
@@ -86,7 +91,8 @@ export function buildItems(
   const webinars = courses
     .filter((c) => c.mode === "online_live" && c.status !== "archived")
     .map((c): CalendarItem => {
-      const speaker = trainers.find((trainer) => trainer.id === c.trainerId)?.name ?? null;
+      const trainer = trainers.find((tr) => tr.id === c.trainerId);
+      const speaker = trainer ? trainerName(trainer) : null;
       const published = c.status === "published";
       return {
         code: c.code,

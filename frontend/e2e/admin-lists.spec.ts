@@ -70,10 +70,10 @@ test("An abandoned new form opens empty next time", async ({ page }) => {
   await login(page, "admin@example.com", { next: "/admin/trainers" });
   const add = page.getByRole("link", { name: "Add trainer", exact: true });
   await add.click();
-  await page.locator("#trainer-name").fill("Half typed");
+  await page.locator("#trainer-firstName").fill("Half typed");
   await page.getByRole("link", { name: "Cancel" }).click();
   await add.click();
-  await expect(page.locator("#trainer-name")).toHaveValue("");
+  await expect(page.locator("#trainer-firstName")).toHaveValue("");
 });
 
 test("Assigning a trainer saves it and takes the course off the list", async ({

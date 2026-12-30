@@ -61,7 +61,7 @@ const seed: ReconciliationDetail[] = [
 ];
 
 const store = mockStore("reconciliations", seed);
-const URL_BASE = "/api/admin/reconciliations";
+const URL_BASE = "/api/v1/reconciliations";
 
 const openFirst = (mismatches: Mismatch[]) =>
   [...mismatches].sort((a, b) => Number(!!a.resolvedAt) - Number(!!b.resolvedAt));
@@ -170,7 +170,7 @@ export const financeHandlers: RequestHandler[] = [
     },
   ),
 
-  http.get("/api/admin/reports/finance", async ({ request, cookies }) => {
+  http.get("/api/v1/reports/finance", async ({ request, cookies }) => {
     await delay(300);
     const me = await requirePermission(cookies, "finance.view");
     if (me instanceof Response) return me;

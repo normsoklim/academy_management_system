@@ -84,7 +84,7 @@ const checkSchema = z.object({
   code: z.string().nullable(),
 });
 
-const BASE = "/api/admin/promo-codes";
+const BASE = "/api/v1/promo-codes";
 
 export const promoCodeHandlers: RequestHandler[] = [
   http.get(BASE, async ({ cookies }) => {

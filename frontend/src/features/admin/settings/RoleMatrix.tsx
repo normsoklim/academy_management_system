@@ -25,7 +25,9 @@ const HEAD = "border-b border-admin-border px-2 py-2.5";
 export function RoleMatrix() {
   const t = useTranslations("Admin");
   const tAccess = useTranslations("Admin.settings.access");
-  const [people, setPeople] = useState<Record<Role, number> | "error" | null>(null);
+  const [people, setPeople] = useState<Record<(typeof ROLES)[number], number> | "error" | null>(
+    null,
+  );
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {

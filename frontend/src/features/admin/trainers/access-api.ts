@@ -13,10 +13,10 @@ export type TrainerAccount = {
 };
 
 export const getTrainerAccounts = () =>
-  apiFetch<{ accounts: TrainerAccount[] }>("/admin/trainer-accounts");
+  apiFetch<{ accounts: TrainerAccount[] }>("/trainer-accounts");
 
 export const inviteTrainer = (id: string, input: InviteInput) =>
-  apiFetch<null>(`/admin/trainers/${encodeURIComponent(id)}/invitation`, {
+  apiFetch<null>(`/trainers/${encodeURIComponent(id)}/invitation`, {
     method: "POST",
     body: JSON.stringify(input),
   });

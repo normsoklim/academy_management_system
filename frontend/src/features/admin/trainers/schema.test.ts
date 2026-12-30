@@ -9,7 +9,8 @@ import {
 } from "./schema";
 
 const validForm = {
-  name: "Ms. LIM Sopheap",
+  firstName: "Ms. LIM",
+  lastName: "Sopheap",
   category: "HR",
   headline: "People lead at Example Co., Ltd",
   role: "Expert Trainer (HR)",
@@ -17,6 +18,17 @@ const validForm = {
   bio: "Sopheap trains managers on fair, simple people practices.",
   credentials: "MBA, Example University\n\n  10+ years in HR  ",
   photoUrl: null,
+  gender: null,
+  dateOfBirth: null,
+  email: null,
+  phone: null,
+  address: null,
+  qualification: null,
+  specialization: null,
+  experienceYears: null,
+  employmentType: null,
+  hireDate: null,
+  notes: null,
 } as const;
 
 describe("trainer schemas", () => {
@@ -29,9 +41,9 @@ describe("trainer schemas", () => {
   });
 
   it("reports missing fields with translation keys", () => {
-    const result = trainerFormSchema.safeParse({ ...validForm, name: " ", bio: "" });
+    const result = trainerFormSchema.safeParse({ ...validForm, firstName: " ", bio: "" });
     const messages = result.success ? [] : result.error.issues.map((i) => i.message);
-    expect(messages).toEqual(expect.arrayContaining(["nameRequired", "bioRequired"]));
+    expect(messages).toEqual(expect.arrayContaining(["firstNameRequired", "bioRequired"]));
   });
 
   it("limits credentials to 10 lines", () => {

@@ -25,25 +25,21 @@ const list = () =>
   callApi<{ total: number; reconciliations: Reconciliation[] }>(
     "finance",
     "GET",
-    "/admin/reconciliations",
+    "/reconciliations",
   );
 
 describe("finance mocks", () => {
   it("lets finance.view read and only finance.manage write", async () => {
-    for (const path of [
-      "/admin/reconciliations",
-      "/admin/reconciliations/rec-000001",
-      "/admin/reports/finance",
-    ]) {
+    for (const path of ["/reconciliations", "/reconciliations/rec-000001", "/reports/finance"]) {
       expect((await callApi(null, "GET", path)).status).toBe(401);
       for (const role of ["student", "trainer", "coordinator"] as const)
         expect((await callApi(role, "GET", path)).status).toBe(403);
       for (const role of ["finance", "admin"] as const)
         expect((await callApi(role, "GET", path)).status).toBe(200);
     }
-    const resolve = "/admin/reconciliations/rec-000001/mismatches/mis-000001/resolve";
+    const resolve = "/reconciliations/rec-000001/mismatches/mis-000001/resolve";
     for (const role of ["student", "trainer", "coordinator", "admin"] as const) {
-      expect((await callApi(role, "POST", "/admin/reconciliations", form(GOOD))).status).toBe(403);
+      expect((await callApi(role, "POST", "/reconciliations", form(GOOD))).status).toBe(403);
       expect((await callApi(role, "POST", resolve, { note: "x" })).status).toBe(403);
     }
     expect((await callApi(null, "POST", resolve, { note: "x" })).status).toBe(401);
@@ -64,7 +60,7 @@ describe("finance mocks", () => {
     const res = await callApi<ReconciliationDetail>(
       "finance",
       "POST",
-      "/admin/reconciliations",
+      "/reconciliations",
       form(GOOD),
     );
     expect(res.status).toBe(201);
@@ -77,7 +73,7 @@ describe("finance mocks", () => {
   });
 
   it("stores nothing when the file or period is bad", async () => {
-    const post = (body: FormData) => callApi("finance", "POST", "/admin/reconciliations", body);
+    const post = (body: FormData) => callApi("finance", "POST", "/reconciliations", body);
     expect((await post(form(`${GOOD}\nbroken`))).body).toEqual({ code: "csv_invalid", row: 3 });
     expect((await post(form(GOOD, "2026-12-31", "2026-12-01"))).body).toEqual({
       errors: { to: "periodInvalid" },
@@ -90,7 +86,7 @@ describe("finance mocks", () => {
   });
 
   it("resolves a mismatch once", async () => {
-    const base = "/admin/reconciliations/rec-000001/mismatches";
+    const base = "/reconciliations/rec-000001/mismatches";
     const resolve = (id: string, note: string) =>
       callApi("finance", "POST", `${base}/${id}/resolve`, { note });
     expect((await resolve("mis-000001", " ")).body).toEqual({ errors: { note: "noteRequired" } });

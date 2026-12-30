@@ -26,7 +26,7 @@ type Body = { access: CourseAccess; code?: string; errors?: Record<string, strin
 async function admin(method: string, path: string, body?: unknown, as = "admin") {
   const response = await getResponse(
     courseAccessHandlers,
-    new Request(`http://localhost/api/admin/course-access${path}`, {
+    new Request(`http://localhost/api/v1/course-access${path}`, {
       method,
       headers: { cookie: `aa_access=1; aa_refresh=${as}%40example.com` },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -129,7 +129,7 @@ it("lists what a student bought, waiting while Finance checks the transfer", asy
     canExtend: false,
   });
 
-  await callApi("finance", "POST", `/admin/payments/${paid.body.order.payment.id}/verify`, {
+  await callApi("finance", "POST", `/payments/${paid.body.order.payment.id}/verify`, {
     decision: "approve",
   });
   expect(await row(id)).toMatchObject({ status: "active", until: "2027-06-28T03:00:00.000Z" });
@@ -158,7 +158,7 @@ it("changes what the student can open, and a refund ends an extension too", asyn
     );
     await callApi(null, "POST", "/payments/transfer", { payToken, transferReference: "TRF-9" });
     const { id } = body.order.payment;
-    await callApi("finance", "POST", `/admin/payments/${id}/verify`, { decision: "approve" });
+    await callApi("finance", "POST", `/payments/${id}/verify`, { decision: "approve" });
     return id;
   };
   const open = async (code: string) =>
@@ -170,7 +170,7 @@ it("changes what the student can open, and a refund ends an extension too", asyn
   const refund = await callApi(
     "finance",
     "POST",
-    `/admin/payments/${payment}/refunds`,
+    `/payments/${payment}/refunds`,
     { amountCents: 2200, reason: "Asked by email", method: "manual", manualReference: "R-1" },
     { "Idempotency-Key": crypto.randomUUID() },
   );
@@ -217,7 +217,7 @@ describe("the student page and the staff list agree", () => {
     return body.order.payment.id;
   };
   const approve = (id: string) =>
-    callApi("finance", "POST", `/admin/payments/${id}/verify`, { decision: "approve" });
+    callApi("finance", "POST", `/payments/${id}/verify`, { decision: "approve" });
   const buy = async (path: string) => {
     const id = await send(path);
     await approve(id);
@@ -229,7 +229,7 @@ describe("the student page and the staff list agree", () => {
         await callApi(
           "finance",
           "POST",
-          `/admin/payments/${id}/refunds`,
+          `/payments/${id}/refunds`,
           { amountCents, reason: "Asked by email", method: "manual", manualReference: "R-1" },
           { "Idempotency-Key": crypto.randomUUID() },
         )
@@ -296,7 +296,7 @@ describe("the student page and the staff list agree", () => {
     const id = await send(PASS);
     await remove(passId);
     const { payment } = (
-      await callApi<{ payment: { status: string } }>("finance", "GET", `/admin/payments/${id}`)
+      await callApi<{ payment: { status: string } }>("finance", "GET", `/payments/${id}`)
     ).body;
     expect(payment.status).toBe("under_review");
     await approve(id);
@@ -412,7 +412,7 @@ describe("giving a course by hand", () => {
     );
     await callApi(null, "POST", "/payments/transfer", { payToken, transferReference: "TRF-9" });
     expect((await give()).body.code).toBe("already_owned");
-    await callApi("finance", "POST", `/admin/payments/${body.order.payment.id}/verify`, {
+    await callApi("finance", "POST", `/payments/${body.order.payment.id}/verify`, {
       decision: "approve",
     });
     expect((await give()).body.code).toBe("already_owned");

@@ -8,7 +8,7 @@ import { readCourses, writeCourses } from "../courses-store";
 import { auditStore } from "./store";
 import { callApi, stubStores } from "./test-api";
 
-const BASE = "/admin/promotions";
+const BASE = "/promotions";
 const input = {
   type: "early_bird",
   name: "Test",
@@ -174,7 +174,7 @@ describe("promotions mock", () => {
         `${BASE}/simulate`,
         { courseCode: "TAX2601-101", attendeeCount, asMember: true, at: "2026-12-28T10:00" },
       );
-    await callApi("admin", "PUT", "/admin/online-courses/TAX2601-101/sale", {
+    await callApi("admin", "PUT", "/online-courses/TAX2601-101/sale", {
       priceCents: 3000,
       accessPeriod: { count: 6, unit: "month" },
       passEligible: true,

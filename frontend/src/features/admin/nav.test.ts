@@ -119,7 +119,7 @@ describe("admin nav", () => {
     for (const role of STAFF_ROLES) {
       expect(keys(role, on)).not.toContain("batches");
       expect(canAccessAdminPath(role, path, on), role).toBe(
-        role === "admin" || role === "coordinator",
+        role === "admin" || role === "coordinator" || role === "superadmin",
       );
       expect(canAccessAdminPath(role, path, off), role).toBe(false);
     }

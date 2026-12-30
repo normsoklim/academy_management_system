@@ -157,7 +157,7 @@ async function withSeats(prices: CoursePrice[], batches: boolean) {
 
 // Only the price and seat fields of `CourseItem`: the pages still read the rest from features/catalog (T3.8).
 export const coursePricesHandlers: RequestHandler[] = [
-  http.post("/api/pricing/quote", async ({ request, cookies }) => {
+  http.post("/api/v1/pricing/quote", async ({ request, cookies }) => {
     if (sessionExpired(cookies)) return unauthorized();
     if (await hasActiveSession(cookies)) {
       if ((await mockUser(sessionEmail(cookies))).role !== "student") return forbidden();
@@ -182,7 +182,7 @@ export const coursePricesHandlers: RequestHandler[] = [
       ? problem(409, priced)
       : HttpResponse.json({ quote: priced.quote });
   }),
-  http.get("/api/courses", async ({ request, cookies }) => {
+  http.get("/api/v1/courses", async ({ request, cookies }) => {
     if (sessionExpired(cookies)) return unauthorized();
     await delay(250);
     const params = new URL(request.url).searchParams;
@@ -198,13 +198,13 @@ export const coursePricesHandlers: RequestHandler[] = [
       ),
     );
     return HttpResponse.json({
-      courses: await withSeats(courses, false),
+      courses: (await withSeats(courses, false)).map((c, i) => ({ ...c, title: items[i]!.title })),
       total,
       page,
       totalPages,
     });
   }),
-  http.get<{ code: string }>("/api/courses/:code", async ({ params, cookies }) => {
+  http.get<{ code: string }>("/api/v1/courses/:code", async ({ params, cookies }) => {
     if (sessionExpired(cookies)) return unauthorized();
     await delay(250);
     if (!pricedCourses.some((c) => c.code === params.code)) return problem(404, "course_not_found");

@@ -59,7 +59,7 @@ export function StudentsScreen() {
   }, [attempt]);
 
   const students = useMemo(
-    () => (loaded?.attempt === attempt && loaded.status === "ready" ? loaded.students : []),
+    () => (loaded?.attempt === attempt && loaded.status === "ready" ? (loaded.students ?? []) : []),
     [loaded, attempt],
   );
   const stats = useMemo(

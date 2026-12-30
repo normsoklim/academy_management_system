@@ -202,7 +202,7 @@ test("a trainer adds a file to a lesson and previews the course as a student", a
   await page.getByRole("button", { name: "Preview as student" }).click();
   await expect(page.getByText(/^Preview of the saved draft/)).toBeVisible();
   const student: string[] = [];
-  page.on("request", (r) => r.url().includes("/api/me/online-courses") && student.push(r.url()));
+  page.on("request", (r) => r.url().includes("/api/v1/me/online-courses") && student.push(r.url()));
   await page.getByRole("button", { name: /^Clear prompts/ }).press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Clear prompts");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();

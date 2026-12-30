@@ -4,7 +4,7 @@ import { AlertTriangleIcon, CheckCircle2Icon, RefreshCwIcon } from "lucide-react
 import NextLink from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { DataTable, type CsvColumn } from "@/components/admin/DataTable";
 import { adminTable } from "@/components/admin/table";
@@ -17,6 +17,7 @@ import {
   getAdminCourses,
   getAdminReports,
   getAdminTrainers,
+  trainerName,
   type AdminCourse,
   type AdminCourseStatus,
   type AdminTrainer,
@@ -81,6 +82,13 @@ export function CoursesScreen() {
   const [attempt, setAttempt] = useState(0);
   const deleted = useDeleted("courses");
   const [trainers, setTrainers] = useState<AdminTrainer[]>([]);
+  const nameOf = useCallback(
+    (id: string) => {
+      const trainer = trainers.find((tr) => tr.id === id);
+      return trainer ? trainerName(trainer) : id;
+    },
+    [trainers],
+  );
   // null until the report answers; drafts are not in the report and have no seats taken.
   const [seats, setSeats] = useState<Record<string, number> | null>(null);
   const searchParams = useSearchParams();
@@ -127,7 +135,7 @@ export function CoursesScreen() {
     );
   }, []);
 
-  const courses = useMemo(() => (state.status === "ready" ? state.courses : []), [state]);
+  const courses = useMemo(() => (state.status === "ready" ? (state.courses ?? []) : []), [state]);
   const catalog = useMemo(() => toCatalog(courses, seats), [courses, seats]);
   const matching = useMemo(
     () =>
@@ -304,10 +312,7 @@ export function CoursesScreen() {
             live
               .get(c.id)
               ?.trainers.map((tr) => tr.name)
-              .join(", ") ??
-            (c.trainerId
-              ? (trainers.find((tr) => tr.id === c.trainerId)?.name ?? c.trainerId)
-              : ""),
+              .join(", ") ?? (c.trainerId ? nameOf(c.trainerId) : ""),
           {
             id: "trainer",
             header: tCourses("columns.trainer"),
@@ -372,7 +377,7 @@ export function CoursesScreen() {
         }),
         ...(features.trainerPortal ? [editColumn] : []),
       ]),
-    [editColumn, live, seats, tCourses, tList, trainers],
+    [editColumn, live, seats, tCourses, tList, nameOf],
   );
 
   const csvColumns = useMemo<CsvColumn<CourseRow>[]>(
@@ -448,7 +453,7 @@ export function CoursesScreen() {
             <option value="">{tList("allTrainers")}</option>
             {trainers.map((tr) => (
               <option key={tr.id} value={tr.id}>
-                {tr.name}
+                {trainerName(tr)}
               </option>
             ))}
           </select>

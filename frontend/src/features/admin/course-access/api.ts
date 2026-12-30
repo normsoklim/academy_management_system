@@ -25,9 +25,9 @@ export type CourseAccess = {
 };
 
 export const EXTEND_DAYS = 30;
-export const getCourseAccess = () => fetchAllPages<CourseAccess>("/admin/course-access", "access");
+export const getCourseAccess = () => fetchAllPages<CourseAccess>("/course-access", "access");
 const change = (action: "extend" | "remove") => (id: string, reason: string) =>
-  apiFetch<{ access: CourseAccess }>(`/admin/course-access/${encodeURIComponent(id)}/${action}`, {
+  apiFetch<{ access: CourseAccess }>(`/course-access/${encodeURIComponent(id)}/${action}`, {
     method: "POST",
     body: JSON.stringify({ reason }),
   });
@@ -36,7 +36,7 @@ export const extendAccess = change("extend");
 export const removeAccess = change("remove");
 /** Opens a course for a student without a payment. */
 export const giveAccess = (input: GiveInput) =>
-  apiFetch<{ access: CourseAccess }>("/admin/course-access", {
+  apiFetch<{ access: CourseAccess }>("/course-access", {
     method: "POST",
     body: JSON.stringify(input),
   });

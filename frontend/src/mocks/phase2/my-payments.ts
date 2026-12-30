@@ -8,7 +8,7 @@ import { oneAtATime, ordersStore, paymentsStore } from "./checkout-store";
 import { pageOf, requirePermission } from "./store";
 
 export const myPaymentsHandlers: RequestHandler[] = [
-  http.get("/api/me/payments", async ({ request, cookies }) => {
+  http.get("/api/v1/payments", async ({ request, cookies }) => {
     const me = await requirePermission(cookies, "own.records");
     if (me instanceof Response) return me;
     await delay(300);

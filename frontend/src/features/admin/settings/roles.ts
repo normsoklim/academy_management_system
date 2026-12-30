@@ -1,6 +1,12 @@
 import { can, type Permission, type Role } from "@/lib/auth/permissions";
 
-export const ROLES: Role[] = ["admin", "coordinator", "finance", "trainer", "student"];
+export const ROLES: Exclude<Role, "superadmin">[] = [
+  "admin",
+  "coordinator",
+  "finance",
+  "trainer",
+  "student",
+];
 
 type Grant = { full: Permission; view?: Permission; own?: Permission[] };
 

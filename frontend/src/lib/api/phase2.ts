@@ -174,7 +174,7 @@ export async function fetchAllPages<T>(
   const items: T[] = [];
   for (let page = 1; ; page++) {
     const body = await apiFetch<Record<string, unknown> & { total: number }>(
-      `${path}${queryString({ ...filters, page, pageSize: 100 })}`,
+      `${path}${queryString({ ...filters, page, limit: 100 })}`,
     );
     const rows = body[key] as T[];
     items.push(...rows);
@@ -290,4 +290,4 @@ export type FinanceReport = {
   }[];
 };
 export const getFinanceReport = (filters: Record<string, string>) =>
-  apiFetch<FinanceReport>(`/admin/reports/finance${queryString(filters)}`);
+  apiFetch<FinanceReport>(`/reports/finance${queryString(filters)}`);

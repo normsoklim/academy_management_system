@@ -1,6 +1,8 @@
 import { HttpResponse } from "msw";
 import type { ZodType } from "zod";
 
+import { can, type Permission } from "@/lib/auth/permissions";
+
 import type { MockStaffAccount } from "./staff";
 
 // Who is signed in, and the error answers every mock endpoint shares. Used by handlers.ts and phase2/.
@@ -76,6 +78,19 @@ export const sessionExpired = (cookies: Partial<Record<string, string>>) =>
   Boolean(cookies.aa_refresh && !cookies.aa_access);
 
 export const unauthorized = () => HttpResponse.json({ code: "unauthorized" }, { status: 401 });
+
+/**
+ * The API has one address for a staff list and the public one. Staff get theirs on the admin pages;
+ * a staff handler that returns nothing leaves the answer to the public handler after it.
+ */
+export async function wantsStaffList(
+  cookies: Partial<Record<string, string>>,
+  permission: Permission,
+) {
+  if (typeof location !== "undefined" && !location.pathname.startsWith("/admin")) return false;
+  const role = await staffRole(cookies);
+  return role !== "signed_out" && can(role, permission);
+}
 
 export const forbidden = () => HttpResponse.json({ code: "forbidden" }, { status: 403 });
 export async function staffRole(cookies: Partial<Record<string, string>>) {

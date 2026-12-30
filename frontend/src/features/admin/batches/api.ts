@@ -55,12 +55,12 @@ export type StatusInput = {
   reason?: string;
 };
 
-const path = (id: string) => `/admin/batches/${encodeURIComponent(id)}`;
+const path = (id: string) => `/batches/${encodeURIComponent(id)}`;
 const session = (id: string, sessionId: string) =>
   `${path(id)}/sessions/${encodeURIComponent(sessionId)}`;
 const send = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
 
-export const getAllBatches = () => fetchAllPages<AdminBatch>("/admin/batches", "batches");
+export const getAllBatches = () => fetchAllPages<AdminBatch>("/batches", "batches");
 export const getBatch = (id: string) => apiFetch<BatchDetail>(path(id));
 export const updateBatch = (id: string, input: BatchInput) =>
   apiFetch<{ batch: AdminBatch }>(path(id), send("PATCH", input));
@@ -92,6 +92,6 @@ export const deleteSession = (id: string, sessionId: string) =>
 
 export const moveRegistration = (reference: string, batchId: string) =>
   apiFetch<{ registration: AdminRegistration }>(
-    `/admin/registrations/${encodeURIComponent(reference)}/move`,
+    `/enrollments/${encodeURIComponent(reference)}/move`,
     send("POST", { batchId }),
   );

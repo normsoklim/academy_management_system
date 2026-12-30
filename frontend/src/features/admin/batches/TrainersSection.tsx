@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/admin/button";
-import { getAdminTrainers } from "@/lib/api/client";
+import { getAdminTrainers, trainerName } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
 import { ADMIN_BTN_OUTLINE } from "../components/AdminPage";
@@ -130,7 +130,7 @@ export function TrainersSection({
                 disabled={!all.data || list.length >= MAX}
                 onChange={(e) => {
                   const found = all.data?.trainers.find((tr) => tr.id === e.target.value);
-                  if (found) setList([...list, { id: found.id, name: found.name }]);
+                  if (found) setList([...list, { id: found.id, name: trainerName(found) }]);
                 }}
               >
                 <option value="">{t(all.data ? "choose" : "loading")}</option>
@@ -138,7 +138,7 @@ export function TrainersSection({
                   .filter((tr) => !list.some((chosen) => chosen.id === tr.id))
                   .map((tr) => (
                     <option key={tr.id} value={tr.id}>
-                      {tr.name} · {tr.id}
+                      {trainerName(tr)} · {tr.id}
                     </option>
                   ))}
               </select>

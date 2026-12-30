@@ -20,9 +20,9 @@ afterEach(() => {
 });
 
 type Answer = { course: StudioCourseDetail; code?: string; errors?: Record<string, string> };
-const AI = "/admin/online-courses/AI2601-201";
-const LAW = "/admin/online-courses/LAW2601-201";
-const TAX = "/admin/online-courses/TAX2601-101";
+const AI = "/online-courses/AI2601-201";
+const LAW = "/online-courses/LAW2601-201";
+const TAX = "/online-courses/TAX2601-101";
 
 const get = async (path: string) => (await callApi<Answer>("admin", "GET", path)).body.course;
 const draftOf = (c: StudioCourseDetail): CourseDraft => ({
@@ -83,9 +83,9 @@ describe("course studio mocks", () => {
 
   it("keeps roles out and a trainer to their own courses", async () => {
     for (const as of [null, "student", "finance"] as const)
-      expect((await callApi(as, "GET", "/admin/online-courses")).status).toBe(as ? 403 : 401);
+      expect((await callApi(as, "GET", "/online-courses")).status).toBe(as ? 403 : 401);
     const list = async (as: "trainer" | "coordinator") =>
-      (await callApi<{ courses: StudioCourse[] }>(as, "GET", "/admin/online-courses")).body.courses;
+      (await callApi<{ courses: StudioCourse[] }>(as, "GET", "/online-courses")).body.courses;
     expect((await list("trainer")).map((c) => c.code)).toEqual(["AI2601-201"]);
     expect(await list("coordinator")).toHaveLength(6);
     expect((await callApi("trainer", "GET", LAW)).status).toBe(404);
@@ -200,9 +200,8 @@ describe("course studio mocks", () => {
   it("shows only a reviewer what changes, against the last approved version", async () => {
     type List = { courses: ListedCourse[] };
     const changes = async (as: "admin" | "coordinator" | "trainer", code: string) =>
-      (await callApi<List>(as, "GET", "/admin/online-courses")).body.courses.find(
-        (c) => c.code === code,
-      )!.changes;
+      (await callApi<List>(as, "GET", "/online-courses")).body.courses.find((c) => c.code === code)!
+        .changes;
     expect((await changes("coordinator", "TAX2601-101")).map((c) => c.kind)).toEqual([
       "added",
       "question",
@@ -282,7 +281,7 @@ describe("course studio mocks", () => {
     const approve = async () => {
       await submit(LAW, course.version);
       const { courses } = (
-        await callApi<{ courses: ListedCourse[] }>("admin", "GET", "/admin/online-courses")
+        await callApi<{ courses: ListedCourse[] }>("admin", "GET", "/online-courses")
       ).body;
       await callApi("admin", "POST", `${LAW}/review`, {
         version: course.version,
@@ -316,16 +315,10 @@ describe("course studio mocks", () => {
 
   it("gives figures that agree with each other, in the list and on every results page", async () => {
     const list = async () =>
-      (await callApi<{ courses: ListedCourse[] }>("admin", "GET", "/admin/online-courses")).body
-        .courses;
+      (await callApi<{ courses: ListedCourse[] }>("admin", "GET", "/online-courses")).body.courses;
     const page = async (code: string) =>
-      (
-        await callApi<{ results: CourseResults }>(
-          "admin",
-          "GET",
-          `/admin/online-courses/${code}/results`,
-        )
-      ).body.results;
+      (await callApi<{ results: CourseResults }>("admin", "GET", `/online-courses/${code}/results`))
+        .body.results;
     const courses = await list();
     expect(courses).toHaveLength(6);
     for (const course of courses) {

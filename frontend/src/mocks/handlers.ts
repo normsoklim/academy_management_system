@@ -62,6 +62,7 @@ import { features } from "@/lib/features";
 
 import type { StoredAdminCourse } from "./admin-courses";
 import type { StoredAdminEvent } from "./admin-events";
+import { trainerName } from "@/lib/api/client";
 import type { StoredAdminTrainer } from "./admin-trainers";
 import { seedAdminRegistrations } from "./admin-registrations";
 import { COURSE_STORE, readCourses, writeCourses } from "./courses-store";
@@ -103,6 +104,7 @@ import {
   staffRole,
   studentUser,
   unauthorized,
+  wantsStaffList,
 } from "./session";
 import { publicStaffUser } from "./staff";
 
@@ -125,7 +127,7 @@ function sessionCookies(email: string, maxAge = { access: 60, refresh: 604800 })
   return h;
 }
 
-// Saved profile for enrolled students (T4.7 GET/PATCH /api/me/profile); fake data only.
+// Saved profile for enrolled students (T4.7 GET/PATCH /api/v1/auth/me); fake data only.
 const mockProfile = (email: string) => ({
   studentId: studentUser(email).id,
   name: studentUser(email).name,
@@ -137,7 +139,7 @@ const mockProfile = (email: string) => ({
 const profileEdits = new Map<string, ReturnType<typeof mockProfile>>();
 const currentProfile = (email: string) => profileEdits.get(email) ?? mockProfile(email);
 
-// Fake enrollments covering confirmed, pending and cancelled states (T4.7 GET /api/me/enrollments).
+// Fake enrollments covering confirmed, pending and cancelled states (T4.7 GET /api/v1/me/enrollments).
 const mockEnrollments: StudentEnrollment[] = [
   {
     reference: "ENR-2026-000011",
@@ -193,7 +195,7 @@ const mockEnrollments: StudentEnrollment[] = [
   },
 ];
 
-/** /api/me/* is for students: 401 signed out, 403 for staff. */
+/** /api/v1/me/* is for students: 401 signed out, 403 for staff. */
 async function studentOnly(cookies: Partial<Record<string, string>>) {
   if (!hasSession(cookies)) return unauthorized();
   return (await mockUser(sessionEmail(cookies))).role === "student" ? null : forbidden();
@@ -286,28 +288,26 @@ async function newEnrollments(email: string): Promise<StudentEnrollment[]> {
  * Register, resend and forgot always answer the same way, so they reveal no accounts.
  */
 const authHandlers = [
-  http.get("/api/auth/me", async ({ cookies }) =>
-    (await hasActiveSession(cookies))
-      ? HttpResponse.json({ user: await mockUser(sessionEmail(cookies)) })
-      : HttpResponse.json({ code: "unauthorized" }, { status: 401 }),
-  ),
-  http.post("/api/auth/refresh", ({ cookies }) =>
+  http.get("/api/v1/auth/me", async ({ cookies }) => {
+    if (!(await hasActiveSession(cookies))) return unauthorized();
+    const email = sessionEmail(cookies);
+    const user = await mockUser(email);
+    return HttpResponse.json({
+      user,
+      ...(user.role === "student" && { profile: currentProfile(email) }),
+    });
+  }),
+  // No roles from the database: lib/auth/permissions.ts keeps its own table.
+  http.get("/api/v1/roles", () => HttpResponse.json({ data: [] })),
+  http.post("/api/v1/auth/refresh", ({ cookies }) =>
     cookies.aa_refresh
       ? HttpResponse.json(null, { headers: sessionCookies(decodeURIComponent(cookies.aa_refresh)) })
       : HttpResponse.json({ code: "unauthorized" }, { status: 401 }),
   ),
-  http.post("/api/auth/logout", () =>
+  http.post("/api/v1/auth/logout", () =>
     HttpResponse.json(null, { headers: sessionCookies("", { access: 0, refresh: 0 }) }),
   ),
-  http.get("/api/me/profile", async ({ cookies }) => {
-    const denied = await studentOnly(cookies);
-    if (denied) return denied;
-    const email = sessionEmail(cookies);
-    await delay(250);
-    if (email === "profilefail@example.com") return ok(500);
-    return HttpResponse.json({ profile: currentProfile(email) });
-  }),
-  http.patch("/api/me/profile", async ({ request, cookies }) => {
+  http.patch("/api/v1/auth/me", async ({ request, cookies }) => {
     const denied = await studentOnly(cookies);
     if (denied) return denied;
     const body = (await request
@@ -331,7 +331,7 @@ const authHandlers = [
     profileEdits.set(email, updated);
     return HttpResponse.json({ profile: updated });
   }),
-  http.get("/api/me/enrollments", async ({ cookies }) => {
+  http.get("/api/v1/me/enrollments", async ({ cookies }) => {
     const denied = await studentOnly(cookies);
     if (denied) return denied;
     await delay(300);
@@ -347,7 +347,7 @@ const authHandlers = [
   // T4.9: 6-digit email OTP (D6). Any email gets a code; "000000" is wrong, "111111" expired,
   // "999999" too many tries; "123456" links 2 guest enrollments (0 for empty@example.com).
   // rate@example.com gets 429 too_many_requests and linkfail@example.com a 500.
-  http.post("/api/me/link-enrollments/request", async ({ cookies }) => {
+  http.post("/api/v1/me/link-enrollments/request", async ({ cookies }) => {
     const denied = await studentOnly(cookies);
     if (denied) return denied;
     await delay(600);
@@ -357,7 +357,7 @@ const authHandlers = [
       return HttpResponse.json({ code: "too_many_requests" }, { status: 429 });
     return HttpResponse.json({ sentTo: email, expiresInSeconds: 600 });
   }),
-  http.post("/api/me/link-enrollments/confirm", async ({ request, cookies }) => {
+  http.post("/api/v1/me/link-enrollments/confirm", async ({ request, cookies }) => {
     const denied = await studentOnly(cookies);
     if (denied) return denied;
     const body = (await request
@@ -377,12 +377,12 @@ const authHandlers = [
       return HttpResponse.json({ linked: email === "empty@example.com" ? 0 : 2 });
     return HttpResponse.json({ code: "otp_invalid" }, { status: 400 });
   }),
-  http.post("/api/auth/login", async ({ request }) => {
+  http.post("/api/v1/auth/login", async ({ request }) => {
     const body = (await request
       .clone()
       .json()
       .catch(() => null)) as { email?: string; password?: string } | null;
-    const bad = await invalid(loginSchema, request);
+    const bad = await invalid(loginSchema.omit({ remember: true }), request);
     if (bad) return bad;
     await delay(500);
     if (body?.email?.endsWith("@fail.example.com")) return ok(500);
@@ -409,7 +409,7 @@ const authHandlers = [
       { headers: sessionCookies(body.email!) },
     );
   }),
-  http.post("/api/auth/register", async ({ request }) => {
+  http.post("/api/v1/auth/register", async ({ request }) => {
     const body = (await request
       .clone()
       .json()
@@ -419,7 +419,7 @@ const authHandlers = [
     await delay(600);
     return ok(body?.email?.endsWith("@fail.example.com") ? 500 : 202);
   }),
-  ...["/api/auth/verify-email", "/api/auth/reset-password"].map((path) =>
+  ...["/api/v1/auth/verify-email", "/api/v1/auth/reset-password"].map((path) =>
     http.post(path, async ({ request }) => {
       const body = (await request.json().catch(() => null)) as { token?: string } | null;
       await delay(500);
@@ -428,7 +428,7 @@ const authHandlers = [
         : HttpResponse.json({ code: "token_invalid" }, { status: 400 });
     }),
   ),
-  ...["/api/auth/verify-email/resend", "/api/auth/forgot-password"].map((path) =>
+  ...["/api/v1/auth/resend-verification", "/api/v1/auth/forgot-password"].map((path) =>
     http.post(path, async ({ request }) => {
       const body = (await request.json().catch(() => null)) as { email?: string } | null;
       await delay(500);
@@ -437,7 +437,7 @@ const authHandlers = [
   ),
   // Change password for a signed-in staff account. Wrong current password fails cleanly;
   // "@fail.example.com" simulates a server error. The new password is saved in the mock store.
-  http.post("/api/auth/change-password", async ({ request, cookies }) => {
+  http.post("/api/v1/auth/change-password", async ({ request, cookies }) => {
     if (!hasSession(cookies)) return unauthorized();
     const body = (await request
       .clone()
@@ -471,7 +471,7 @@ const authHandlers = [
 
 // Admin staff accounts (T5.2): accounts.manage only, limited to the roles the caller may manage.
 const adminUsersHandlers = [
-  http.get("/api/admin/users", async ({ cookies }) => {
+  http.get("/api/v1/users", async ({ cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "accounts.manage")) return forbidden();
@@ -479,7 +479,7 @@ const adminUsersHandlers = [
     const accounts = await fetchStaffAccounts();
     return HttpResponse.json({ users: accounts.map(publicStaffUser) });
   }),
-  http.post("/api/admin/users", async ({ request, cookies }) => {
+  http.post("/api/v1/users", async ({ request, cookies }) => {
     if (!(await hasActiveSession(cookies))) return unauthorized();
     const me = await mockUser(sessionEmail(cookies));
     if (!can(me.role, "accounts.manage")) return forbidden();
@@ -507,7 +507,7 @@ const adminUsersHandlers = [
       return HttpResponse.json({ code: "server_error" }, { status: 500 });
     return HttpResponse.json({ user: data.user }, { status: 201 });
   }),
-  http.delete("/api/admin/users/:id", async ({ params, cookies }) => {
+  http.delete("/api/v1/users/:id", async ({ params, cookies }) => {
     if (!(await hasActiveSession(cookies))) return unauthorized();
     const me = await mockUser(sessionEmail(cookies));
     if (!can(me.role, "accounts.manage")) return forbidden();
@@ -561,10 +561,8 @@ async function updateCourse(
 }
 
 const adminCoursesHandlers = [
-  http.get("/api/admin/courses", async ({ cookies }) => {
-    const role = await staffRole(cookies);
-    if (role === "signed_out") return unauthorized();
-    if (!can(role, "academy.manage")) return forbidden();
+  http.get("/api/v1/courses", async ({ cookies }) => {
+    if (!(await wantsStaffList(cookies, "academy.manage"))) return;
     await delay(300);
     const courses = (await readCourses())
       .filter((course) => !course.deleted)
@@ -573,7 +571,7 @@ const adminCoursesHandlers = [
     return HttpResponse.json({ courses });
   }),
   // Registered before /:id so "code-preview" is not read as a course id.
-  http.get("/api/admin/courses/code-preview", async ({ request, cookies }) => {
+  http.get("/api/v1/courses/code-preview", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -596,15 +594,13 @@ const adminCoursesHandlers = [
       code: nextCourseCode({ existingCodes, category, level, part, year }),
     });
   }),
-  http.get("/api/admin/courses/:id", async ({ params, cookies }) => {
-    const role = await staffRole(cookies);
-    if (role === "signed_out") return unauthorized();
-    if (!can(role, "academy.manage")) return forbidden();
+  http.get("/api/v1/courses/:id", async ({ params, cookies }) => {
+    if (!(await wantsStaffList(cookies, "academy.manage"))) return;
     await delay(250);
     const course = (await readCourses()).find((c) => c.id === params.id && !c.deleted);
     return course ? HttpResponse.json({ course: publicCourse(course) }) : courseNotFound();
   }),
-  http.post("/api/admin/courses", async ({ request, cookies }) => {
+  http.post("/api/v1/courses", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -637,7 +633,7 @@ const adminCoursesHandlers = [
     await writeCourses([...all, course]);
     return HttpResponse.json({ course: publicCourse(course) }, { status: 201 });
   }),
-  http.patch("/api/admin/courses/:id", async ({ params, request, cookies }) => {
+  http.patch("/api/v1/courses/:id", async ({ params, request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -671,7 +667,7 @@ const adminCoursesHandlers = [
       return { ...course, ...body, code };
     });
   }),
-  http.post("/api/admin/courses/:id/publish", async ({ params, cookies }) => {
+  http.post("/api/v1/courses/:id/publish", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "courses.publish")) return forbidden();
@@ -682,7 +678,7 @@ const adminCoursesHandlers = [
         : HttpResponse.json({ code: "invalid_status" }, { status: 409 }),
     );
   }),
-  http.post("/api/admin/courses/:id/archive", async ({ params, cookies }) => {
+  http.post("/api/v1/courses/:id/archive", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "courses.publish")) return forbidden();
@@ -693,7 +689,7 @@ const adminCoursesHandlers = [
         : HttpResponse.json({ code: "invalid_status" }, { status: 409 }),
     );
   }),
-  http.delete("/api/admin/courses/:id", async ({ params, cookies }) => {
+  http.delete("/api/v1/courses/:id", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "courses.publish")) return forbidden();
@@ -720,16 +716,15 @@ const UPLOAD_STORE = "/dev/mock-uploads";
 const trainerNotFound = () => HttpResponse.json({ code: "trainer_not_found" }, { status: 404 });
 
 function publicTrainer(trainer: StoredAdminTrainer): AdminTrainer {
-  const copy = { ...trainer };
+  const copy: Partial<Pick<StoredAdminTrainer, "name" | "deleted">> & AdminTrainer = { ...trainer };
   delete copy.deleted;
+  delete copy.name;
   return copy;
 }
 
 const adminTrainersHandlers = [
-  http.get("/api/admin/trainers", async ({ cookies }) => {
-    const role = await staffRole(cookies);
-    if (role === "signed_out") return unauthorized();
-    if (!can(role, "academy.manage")) return forbidden();
+  http.get("/api/v1/trainers", async ({ cookies }) => {
+    if (!(await wantsStaffList(cookies, "academy.manage"))) return;
     await delay(300);
     const trainers = (await readTrainers())
       .filter((trainer) => !trainer.deleted)
@@ -737,7 +732,7 @@ const adminTrainersHandlers = [
       .map(publicTrainer);
     return HttpResponse.json({ trainers });
   }),
-  http.get("/api/admin/trainers/:id", async ({ params, cookies }) => {
+  http.get("/api/v1/trainers/:id", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -745,7 +740,7 @@ const adminTrainersHandlers = [
     const trainer = (await readTrainers()).find((t) => t.id === params.id && !t.deleted);
     return trainer ? HttpResponse.json({ trainer: publicTrainer(trainer) }) : trainerNotFound();
   }),
-  http.post("/api/admin/trainers", async ({ request, cookies }) => {
+  http.post("/api/v1/trainers", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -765,13 +760,17 @@ const adminTrainersHandlers = [
         all.map((t) => t.id),
         new Date().getFullYear(),
       ),
+      trainerCode: "",
+      name: trainerName(body),
+      status: "ACTIVE",
       createdAt: now,
       updatedAt: now,
     };
+    trainer.trainerCode = trainer.id;
     await writeTrainers([...all, trainer]);
     return HttpResponse.json({ trainer: publicTrainer(trainer) }, { status: 201 });
   }),
-  http.patch("/api/admin/trainers/:id", async ({ params, request, cookies }) => {
+  http.patch("/api/v1/trainers/:id", async ({ params, request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -786,11 +785,16 @@ const adminTrainersHandlers = [
     const all = await readTrainers();
     const index = all.findIndex((t) => t.id === params.id && !t.deleted);
     if (index === -1) return trainerNotFound();
-    all[index] = { ...all[index], ...body, updatedAt: new Date().toISOString() };
+    all[index] = {
+      ...all[index],
+      ...body,
+      name: trainerName(body),
+      updatedAt: new Date().toISOString(),
+    };
     await writeTrainers(all);
     return HttpResponse.json({ trainer: publicTrainer(all[index]) });
   }),
-  http.delete("/api/admin/trainers/:id", async ({ params, cookies }) => {
+  http.delete("/api/v1/trainers/:id", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -819,7 +823,7 @@ const adminTrainersHandlers = [
     return ok();
   }),
   // Presigned-upload stand-in: same rules as the photo picker (JPEG, PNG or WebP up to 2 MB).
-  http.post("/api/admin/uploads/trainer-photo", async ({ request, cookies }) => {
+  http.post("/api/v1/uploads/trainer-photo", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -843,7 +847,7 @@ const registrationNotFound = () =>
   HttpResponse.json({ code: "registration_not_found" }, { status: 404 });
 
 const adminRegistrationsHandlers = [
-  http.get("/api/admin/registrations", async ({ request, cookies }) => {
+  http.get("/api/v1/enrollments", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -854,7 +858,7 @@ const adminRegistrationsHandlers = [
       .sort((a, b) => Date.parse(b.enrolledAt) - Date.parse(a.enrolledAt));
     return HttpResponse.json({ registrations });
   }),
-  http.get("/api/admin/registrations/:reference", async ({ params, cookies }) => {
+  http.get("/api/v1/enrollments/:reference", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -862,7 +866,7 @@ const adminRegistrationsHandlers = [
     const registration = (await readRegistrations()).find((r) => r.reference === params.reference);
     return registration ? HttpResponse.json({ registration }) : registrationNotFound();
   }),
-  http.patch("/api/admin/registrations/:reference", async ({ params, request, cookies }) => {
+  http.patch("/api/v1/enrollments/:reference", async ({ params, request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -903,14 +907,14 @@ const adminRegistrationsHandlers = [
  * a registration shows in the student's history straight away.
  */
 const adminStudentsHandlers = [
-  http.get("/api/admin/students", async ({ cookies }) => {
+  http.get("/api/v1/students", async ({ cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
     await delay(300);
     return HttpResponse.json({ students: studentsFromRegistrations(await readRegistrations()) });
   }),
-  http.get("/api/admin/students/:studentId", async ({ params, cookies }) => {
+  http.get("/api/v1/students/:studentId", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -968,10 +972,8 @@ function publicEvent(event: StoredAdminEvent): AdminEvent {
 }
 
 const adminEventsHandlers = [
-  http.get("/api/admin/events", async ({ cookies }) => {
-    const role = await staffRole(cookies);
-    if (role === "signed_out") return unauthorized();
-    if (!can(role, "academy.manage")) return forbidden();
+  http.get("/api/v1/events", async ({ cookies }) => {
+    if (!(await wantsStaffList(cookies, "academy.manage"))) return;
     await delay(300);
     const events = (await readEvents())
       .filter((e) => !e.deleted)
@@ -979,7 +981,7 @@ const adminEventsHandlers = [
       .map(publicEvent);
     return HttpResponse.json({ events });
   }),
-  http.get("/api/admin/events/:id", async ({ params, cookies }) => {
+  http.get("/api/v1/events/:id", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -987,7 +989,7 @@ const adminEventsHandlers = [
     const event = (await readEvents()).find((e) => e.id === params.id && !e.deleted);
     return event ? HttpResponse.json({ event: publicEvent(event) }) : eventNotFound();
   }),
-  http.post("/api/admin/events", async ({ request, cookies }) => {
+  http.post("/api/v1/events", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -1017,7 +1019,7 @@ const adminEventsHandlers = [
     await writeEvents([...all, event]);
     return HttpResponse.json({ event: publicEvent(event) }, { status: 201 });
   }),
-  http.patch("/api/admin/events/:id", async ({ params, request, cookies }) => {
+  http.patch("/api/v1/events/:id", async ({ params, request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -1041,7 +1043,7 @@ const adminEventsHandlers = [
     await writeEvents(all);
     return HttpResponse.json({ event: publicEvent(event) });
   }),
-  http.delete("/api/admin/events/:id", async ({ params, cookies }) => {
+  http.delete("/api/v1/events/:id", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -1078,7 +1080,7 @@ async function writeInquiries(inquiries: AdminInquiry[]) {
 }
 
 const adminInquiriesHandlers = [
-  http.get("/api/admin/inquiries", async ({ request, cookies }) => {
+  http.get("/api/v1/inquiries", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -1089,7 +1091,7 @@ const adminInquiriesHandlers = [
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     return HttpResponse.json({ inquiries });
   }),
-  http.get("/api/admin/inquiries/:id", async ({ params, cookies }) => {
+  http.get("/api/v1/inquiries/:id", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -1097,7 +1099,7 @@ const adminInquiriesHandlers = [
     const inquiry = (await readInquiries()).find((i) => i.id === params.id);
     return inquiry ? HttpResponse.json({ inquiry }) : inquiryNotFound();
   }),
-  http.patch("/api/admin/inquiries/:id", async ({ params, request, cookies }) => {
+  http.patch("/api/v1/inquiries/:id", async ({ params, request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -1127,7 +1129,7 @@ const adminInquiriesHandlers = [
  * so status or course changes reflect in reports straight away.
  */
 const adminReportsHandlers = [
-  http.get("/api/admin/reports", async ({ request, cookies }) => {
+  http.get("/api/v1/reports", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -1145,7 +1147,7 @@ const adminReportsHandlers = [
  * so status or course changes reflect on the dashboard straight away.
  */
 const adminDashboardHandlers = [
-  http.get("/api/admin/dashboard", async ({ cookies }) => {
+  http.get("/api/v1/dashboard", async ({ cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -1166,7 +1168,8 @@ const adminDashboardHandlers = [
  * same dev mock stores as the admin screens, so admin edits show on the public site too.
  */
 const publicContentHandlers = [
-  http.get("/api/events", async () => {
+  http.get("/api/v1/events", async ({ cookies }) => {
+    if (sessionExpired(cookies)) return unauthorized();
     await delay(250);
     const now = Date.now();
     const events = (await readEvents())
@@ -1192,14 +1195,16 @@ const publicContentHandlers = [
       }));
     return HttpResponse.json({ events });
   }),
-  http.get("/api/trainers", async () => {
+  http.get("/api/v1/trainers", async ({ cookies }) => {
+    if (sessionExpired(cookies)) return unauthorized();
     await delay(250);
     const trainers = (await readTrainers())
       .filter((t) => !t.deleted)
       .sort((a, b) => a.name.localeCompare(b.name))
-      .map(({ id, name, category, headline, role, expertise, photoUrl }) => ({
+      .map(({ id, firstName, lastName, category, headline, role, expertise, photoUrl }) => ({
         id,
-        name,
+        firstName,
+        lastName,
         category,
         headline,
         role,
@@ -1208,7 +1213,7 @@ const publicContentHandlers = [
       }));
     return HttpResponse.json({ trainers });
   }),
-  http.get("/api/courses", async ({ request }) => {
+  http.get("/api/v1/courses", async ({ request }) => {
     // Other queries are answered by phase2/course-prices.ts.
     if (new URL(request.url).searchParams.get("featured") !== "true") return;
     await delay(250);
@@ -1260,7 +1265,7 @@ export const handlers = [
   // Enrollment (T4.6): any valid guest or student succeeds unless a test email or batch
   // asks for an error: @fail.example.com 500, full@example.com course_full,
   // duplicate@example.com already_enrolled. Closed batches return registration_closed.
-  http.post("/api/enrollments", async ({ request, cookies }) => {
+  http.post("/api/v1/enrollments", async ({ request, cookies }) => {
     const body = (await request
       .clone()
       .json()
@@ -1346,7 +1351,7 @@ export const handlers = [
       );
     });
   }),
-  http.post("/api/inquiries", async ({ request }) => {
+  http.post("/api/v1/inquiries", async ({ request }) => {
     const body = (await request
       .clone()
       .json()

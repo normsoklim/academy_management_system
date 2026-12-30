@@ -122,7 +122,7 @@ export function RegistrationsScreen() {
   useEffect(() => {
     getAdminCourses().then(
       ({ courses }) =>
-        setCourseOptions(courses.map(({ code, title, fee }) => ({ code, title, fee }))),
+        setCourseOptions((courses ?? []).map(({ code, title, fee }) => ({ code, title, fee }))),
       () => undefined,
     );
   }, []);
@@ -133,7 +133,8 @@ export function RegistrationsScreen() {
       : courseOptions;
   const hasFilters = Object.values(filters).some(Boolean);
   const registrations = useMemo(
-    () => (loaded?.key === requestKey && loaded.status === "ready" ? loaded.registrations : []),
+    () =>
+      loaded?.key === requestKey && loaded.status === "ready" ? (loaded.registrations ?? []) : [],
     [loaded, requestKey],
   );
 

@@ -12,7 +12,7 @@ import {
 } from "@/lib/api/phase2";
 
 import { readRegistrations } from "../registrations-store";
-import { hasActiveSession, mockUser, sessionEmail, unauthorized } from "../session";
+import { hasActiveSession, mockUser, sessionEmail, unauthorized, wantsStaffList } from "../session";
 import {
   closeOrder,
   inReview,
@@ -87,10 +87,10 @@ const schemaErrors = (issues: { path: PropertyKey[]; message: string }[]) => {
 };
 
 export const paymentsHandlers: RequestHandler[] = [
-  http.get("/api/admin/payments", async ({ request, cookies }) => {
+  http.get("/api/v1/payments", async ({ request, cookies }) => {
+    // Anyone else gets their own payments (my-payments.ts).
+    if (!(await wantsStaffList(cookies, "finance.view"))) return;
     await delay(300);
-    const me = await requirePermission(cookies, "finance.view");
-    if (me instanceof Response) return me;
     const params = new URL(request.url).searchParams;
     const oneOf = <T extends string>(list: readonly T[], value: string | null) =>
       list.includes(value as T) ? value : null;
@@ -106,6 +106,8 @@ export const paymentsHandlers: RequestHandler[] = [
     const q = params.get("q")?.trim().toLowerCase();
     const statuses = params
       .getAll("status")
+      // The real API's words for the same two states, used by the menu badge.
+      .map((s) => ({ pending: "pending_verification", processing: "under_review" })[s] ?? s)
       .filter((s) => (PAYMENT_STATUSES as readonly string[]).includes(s));
     const direction = params.get("sort") === "oldest" ? 1 : -1;
 
@@ -133,10 +135,15 @@ export const paymentsHandlers: RequestHandler[] = [
       .filter((p) => statuses.length === 0 || statuses.includes(p.status))
       .sort((a, b) => direction * (Date.parse(a.createdAt) - Date.parse(b.createdAt)));
     const { items, ...page } = pageOf(sorted, params);
-    return HttpResponse.json({ payments: items.map(summary), ...page, statusCounts });
+    return HttpResponse.json({
+      payments: items.map(summary),
+      ...page,
+      statusCounts,
+      pagination: { total: page.total },
+    });
   }),
 
-  http.get("/api/admin/payments/:id", async ({ params, cookies }) => {
+  http.get("/api/v1/payments/:id", async ({ params, cookies }) => {
     await delay(300);
     const me = await requirePermission(cookies, "finance.view");
     if (me instanceof Response) return me;
@@ -144,7 +151,7 @@ export const paymentsHandlers: RequestHandler[] = [
     return payment ? HttpResponse.json({ payment }) : notFound();
   }),
 
-  http.post("/api/admin/payments/:id/verify", async ({ params, request, cookies }) => {
+  http.post("/api/v1/payments/:id/verify", async ({ params, request, cookies }) => {
     const me = await requirePermission(cookies, "finance.manage");
     if (me instanceof Response) return me;
     const sent = await request.json().catch(() => null);
@@ -270,7 +277,7 @@ export const paymentsHandlers: RequestHandler[] = [
     });
   }),
 
-  http.post("/api/admin/payments/:id/refunds", async ({ params, request, cookies }) => {
+  http.post("/api/v1/payments/:id/refunds", async ({ params, request, cookies }) => {
     const me = await requirePermission(cookies, "finance.manage");
     if (me instanceof Response) return me;
     const key = request.headers.get("Idempotency-Key") ?? "";
@@ -366,7 +373,7 @@ export const paymentsHandlers: RequestHandler[] = [
     });
   }),
 
-  http.get("/api/payments/:id/documents/:documentId", async ({ params, cookies }) => {
+  http.get("/api/v1/payments/:id/documents/:documentId", async ({ params, cookies }) => {
     if (!(await hasActiveSession(cookies))) return unauthorized();
     const me = await mockUser(sessionEmail(cookies));
     if (me.role === "trainer" || me.role === "coordinator") return problem(403, "forbidden");

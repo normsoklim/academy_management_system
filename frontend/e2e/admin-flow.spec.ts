@@ -72,7 +72,7 @@ test("Coordinator is blocked from Users and from publishing", async ({ page }) =
   await expect(page.getByRole("heading", { name: "You cannot open this page" })).toBeVisible();
 
   const apiStatus = await page.evaluate(async () => {
-    const response = await fetch("/api/admin/courses/crs-2026-00020/publish", {
+    const response = await fetch("/api/v1/courses/crs-2026-00020/publish", {
       method: "POST",
       credentials: "include",
     });

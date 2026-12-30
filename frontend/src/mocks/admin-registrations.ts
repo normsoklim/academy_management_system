@@ -2,7 +2,7 @@ import { courses } from "@/features/catalog/data";
 import type { AdminRegistration, EnrollmentStatus } from "@/lib/api/client";
 
 // T5.6 mock registrations. Fake students only; student@example.com's four rows match the
-// /api/me/enrollments mock so the account and admin views agree.
+// /api/v1/me/enrollments mock so the account and admin views agree.
 const students = [
   [
     "STU-2026-00003",

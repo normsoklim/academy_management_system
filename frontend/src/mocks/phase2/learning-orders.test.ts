@@ -50,7 +50,7 @@ const refund = async (id: string, amountCents: number) =>
     await callApi<{ payment: AdminPaymentDetail }>(
       "finance",
       "POST",
-      `/admin/payments/${id}/refunds`,
+      `/payments/${id}/refunds`,
       { amountCents, reason: "Asked by the student", method: "manual", manualReference: "R-1" },
       { "Idempotency-Key": crypto.randomUUID() },
     )
@@ -100,7 +100,7 @@ it("does not sell twice while Finance checks a transfer, and opens on its decisi
   await callApi(null, "POST", "/payments/transfer", { payToken, transferReference: "TRF-1" });
   expect(await order("empty", PASS)).toMatchObject({ status: 200, body: { payToken } });
   expect(await pass("empty")).toBeNull();
-  await callApi("finance", "POST", `/admin/payments/${id}/verify`, { decision: "approve" });
+  await callApi("finance", "POST", `/payments/${id}/verify`, { decision: "approve" });
   expect(await pass("empty")).toMatchObject({ status: "active", renewalPriceCents: null });
 });
 
@@ -108,7 +108,7 @@ it("lets a student order again after a rejected transfer", async () => {
   const { payToken } = (await order("empty", PASS)).body;
   const { id } = (await pay(payToken, "bank_transfer")).body.order.payment!;
   await callApi(null, "POST", "/payments/transfer", { payToken, transferReference: "TRF-1" });
-  await callApi("finance", "POST", `/admin/payments/${id}/verify`, {
+  await callApi("finance", "POST", `/payments/${id}/verify`, {
     decision: "reject",
     reason: "No such transfer",
   });
@@ -159,7 +159,7 @@ it("gives a member the member price on a course, never on the pass", async () =>
   const plan = await as<{ membership: { payToken: string } }>(
     "empty",
     "POST",
-    "/me/membership",
+    "/memberships/purchase",
     {},
   );
   await pay(plan.body.membership.payToken);
@@ -191,7 +191,7 @@ it("keeps the grace days while a transfer is checked, and counts it from the day
   await callApi(null, "POST", "/payments/transfer", { payToken, transferReference: "TRF-2" });
   wait(5 * DAY);
   expect(await pass("empty")).toMatchObject({ status: "grace" });
-  await callApi("finance", "POST", `/admin/payments/${id}/verify`, { decision: "approve" });
+  await callApi("finance", "POST", `/payments/${id}/verify`, { decision: "approve" });
   expect((await pass("empty"))!.currentPeriodEnd).toBe("2027-02-28T03:00:11.000Z");
 });
 
@@ -202,7 +202,7 @@ it("renews even when an extra payment of the last order is still checked", async
   await callApi(null, "POST", "/payments/transfer", { payToken, transferReference: "TRF-3" });
   wait(11_000);
   await look(payToken);
-  await callApi("finance", "POST", `/admin/payments/${id}/verify`, { decision: "approve" });
+  await callApi("finance", "POST", `/payments/${id}/verify`, { decision: "approve" });
   wait(200 * DAY);
   const again = await order("late", "/me/online-courses/TAX2601-101/order");
   expect(again.status).toBe(201);
@@ -214,7 +214,7 @@ it("gives a new price to an order nobody started to pay", async () => {
   const plan = await as<{ membership: { payToken: string } }>(
     "empty",
     "POST",
-    "/me/membership",
+    "/memberships/purchase",
     {},
   );
   await pay(plan.body.membership.payToken);
@@ -227,9 +227,7 @@ it("gives a new price to an order nobody started to pay", async () => {
 });
 
 it("opens a course that costs nothing at once, without a payment", async () => {
-  expect((await callApi("admin", "PATCH", "/admin/settings", { memberPercent: 100 })).status).toBe(
-    200,
-  );
+  expect((await callApi("admin", "PATCH", "/settings", { memberPercent: 100 })).status).toBe(200);
   const free = await order("nhem.dalin", `${TAX}/order`);
   expect(free).toMatchObject({ status: 201, body: { payToken: null } });
   expect(await course("nhem.dalin")).toMatchObject({
@@ -240,7 +238,7 @@ it("opens a course that costs nothing at once, without a payment", async () => {
   const list = await callApi<{ access: { id: string; paidBy: string | null; status: string }[] }>(
     "admin",
     "GET",
-    "/admin/course-access?pageSize=100",
+    "/course-access?pageSize=100",
   );
   expect(list.body.access.find((a) => a.id === "nhem.dalin@example.com:TAX2601-101")).toMatchObject(
     {
@@ -250,7 +248,7 @@ it("opens a course that costs nothing at once, without a payment", async () => {
   );
 
   const change = (action: string) =>
-    callApi("admin", "POST", `/admin/course-access/nhem.dalin@example.com:TAX2601-101/${action}`, {
+    callApi("admin", "POST", `/course-access/nhem.dalin@example.com:TAX2601-101/${action}`, {
       reason: "Asked by email",
     });
   expect((await change("extend")).status).toBe(200);
@@ -264,12 +262,12 @@ it("opens a course that costs nothing at once, without a payment", async () => {
 }, 20_000);
 
 it("keeps a free course closed after the Administrator removed it", async () => {
-  await callApi("admin", "PATCH", "/admin/settings", { memberPercent: 100 });
+  await callApi("admin", "PATCH", "/settings", { memberPercent: 100 });
   expect((await order("nhem.dalin", `${TAX}/order`)).body.payToken).toBeNull();
   const removed = await callApi(
     "admin",
     "POST",
-    "/admin/course-access/nhem.dalin@example.com:TAX2601-101/remove",
+    "/course-access/nhem.dalin@example.com:TAX2601-101/remove",
     { reason: "Asked by email" },
   );
   expect(removed.status).toBe(200);

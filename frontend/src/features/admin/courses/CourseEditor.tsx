@@ -34,12 +34,12 @@ import {
   deleteAdminCourse,
   getAdminCourse,
   getAdminTrainers,
+  trainerName,
   previewAdminCourseCode,
   publishAdminCourse,
   updateAdminCourse,
   type AdminCourse,
   type AdminCourseInput,
-  type AdminTrainer,
   type SessionUser,
 } from "@/lib/api/client";
 import { useSession } from "@/lib/auth/session";
@@ -328,7 +328,7 @@ function CourseForm({
   const tErrors = useTranslations("Admin.courses.form.errors");
   const tEditor = useTranslations("Admin.courses.editor");
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [trainers, setTrainers] = useState<Pick<AdminTrainer, "id" | "name">[]>([]);
+  const [trainers, setTrainers] = useState<{ id: string; name: string }[]>([]);
   const readOnly = course ? !canEditCourse(role, course.status) : false;
   const reason = course ? readOnlyReason(role, course.status) : null;
   const identityLocked = course?.status === "published";
@@ -349,7 +349,7 @@ function CourseForm({
 
   useEffect(() => {
     getAdminTrainers().then(
-      (r) => setTrainers(r.trainers),
+      (r) => setTrainers(r.trainers.map((tr) => ({ id: tr.id, name: trainerName(tr) }))),
       () => undefined,
     );
   }, []);

@@ -32,4 +32,4 @@ export type MyPaymentsPage = {
 };
 
 export const getMyPayments = (query: { type?: PaymentType; page?: number; pageSize?: number }) =>
-  apiFetch<MyPaymentsPage>(`/me/payments${queryString(query)}`);
+  apiFetch<MyPaymentsPage>(`/payments${queryString(query)}`);

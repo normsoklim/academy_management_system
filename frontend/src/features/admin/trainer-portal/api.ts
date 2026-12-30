@@ -59,7 +59,7 @@ export type Assessments = {
 };
 
 const patch = (body: unknown) => ({ method: "PATCH", body: JSON.stringify(body) });
-const admin = (id: string) => `/admin/batches/${encodeURIComponent(id)}`;
+const admin = (id: string) => `/batches/${encodeURIComponent(id)}`;
 
 export const getTrainerBatches = () => apiFetch<{ batches: TrainerBatch[] }>("/trainer/batches");
 export const getTrainerBatch = (id: string) =>

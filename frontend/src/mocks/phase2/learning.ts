@@ -687,7 +687,7 @@ const orderAnswer = (order: Awaited<ReturnType<typeof learningOrder>>) =>
     : HttpResponse.json({ payToken: order.payToken }, { status: order.created ? 201 : 200 });
 
 export const learningHandlers: RequestHandler[] = [
-  http.get("/api/me/learning", async ({ cookies }) => {
+  http.get("/api/v1/me/learning", async ({ cookies }) => {
     const me = await requirePermission(cookies, "own.records");
     if (me instanceof Response) return me;
     await delay(300);
@@ -696,7 +696,7 @@ export const learningHandlers: RequestHandler[] = [
     return HttpResponse.json(await learningOf(me.email));
   }),
 
-  http.get("/api/me/learning/certificates", async ({ cookies, request }) => {
+  http.get("/api/v1/me/learning/certificates", async ({ cookies, request }) => {
     const me = await requirePermission(cookies, "own.records");
     if (me instanceof Response) return me;
     await delay(300);
@@ -707,7 +707,7 @@ export const learningHandlers: RequestHandler[] = [
     });
   }),
 
-  http.get("/api/me/online-courses", async ({ cookies }) => {
+  http.get("/api/v1/me/online-courses", async ({ cookies }) => {
     const me = await requirePermission(cookies, "own.records");
     if (me instanceof Response) return me;
     await delay(300);
@@ -716,7 +716,7 @@ export const learningHandlers: RequestHandler[] = [
     return HttpResponse.json(await libraryOf(me.email));
   }),
 
-  http.get("/api/me/online-courses/:code", async ({ cookies, params }) => {
+  http.get("/api/v1/me/online-courses/:code", async ({ cookies, params }) => {
     const me = await requirePermission(cookies, "own.records");
     if (me instanceof Response) return me;
     await delay(300);
@@ -727,7 +727,7 @@ export const learningHandlers: RequestHandler[] = [
     return HttpResponse.json(await onlineCourse(course, me.email));
   }),
 
-  http.post("/api/me/online-courses/:code/order", async ({ cookies, params }) => {
+  http.post("/api/v1/me/online-courses/:code/order", async ({ cookies, params }) => {
     const me = await requirePermission(cookies, "own.records");
     if (me instanceof Response) return me;
     await delay(300);
@@ -755,7 +755,7 @@ export const learningHandlers: RequestHandler[] = [
     );
   }),
 
-  http.post("/api/me/learning-pass/order", async ({ cookies }) => {
+  http.post("/api/v1/me/learning-pass/order", async ({ cookies }) => {
     const me = await requirePermission(cookies, "own.records");
     if (me instanceof Response) return me;
     await delay(300);
@@ -780,7 +780,7 @@ export const learningHandlers: RequestHandler[] = [
     );
   }),
 
-  http.get("/api/me/online-courses/:code/lessons/:id", async ({ cookies, params }) => {
+  http.get("/api/v1/me/online-courses/:code/lessons/:id", async ({ cookies, params }) => {
     await delay(300);
     const found = await openLesson(cookies, params);
     if (found instanceof Response) return found;
@@ -818,7 +818,7 @@ export const learningHandlers: RequestHandler[] = [
   }),
 
   http.put(
-    "/api/me/online-courses/:code/lessons/:id/progress",
+    "/api/v1/me/online-courses/:code/lessons/:id/progress",
     async ({ cookies, params, request }) => {
       const found = await openLesson(cookies, params);
       if (found instanceof Response) return found;
@@ -871,7 +871,7 @@ export const learningHandlers: RequestHandler[] = [
   ),
 
   http.get(
-    "/api/me/online-courses/:code/lessons/:id/files/:fileId",
+    "/api/v1/me/online-courses/:code/lessons/:id/files/:fileId",
     async ({ cookies, params }) => {
       const found = await openLesson(cookies, params);
       if (found instanceof Response) return found;
@@ -882,7 +882,7 @@ export const learningHandlers: RequestHandler[] = [
     },
   ),
 
-  http.get("/api/me/online-courses/:code/quizzes/:id", async ({ cookies, params }) => {
+  http.get("/api/v1/me/online-courses/:code/quizzes/:id", async ({ cookies, params }) => {
     await delay(300);
     const found = await openQuiz(cookies, params);
     if (found instanceof Response) return found;
@@ -890,7 +890,7 @@ export const learningHandlers: RequestHandler[] = [
     return found.view();
   }),
 
-  http.post("/api/me/online-courses/:code/quizzes/:id/attempts", ({ cookies, params }) =>
+  http.post("/api/v1/me/online-courses/:code/quizzes/:id/attempts", ({ cookies, params }) =>
     oneAtATime(async () => {
       const found = await openQuiz(cookies, params);
       if (found instanceof Response) return found;
@@ -905,7 +905,7 @@ export const learningHandlers: RequestHandler[] = [
   ),
 
   http.put(
-    "/api/me/online-courses/:code/quizzes/:id/attempts/:attemptId",
+    "/api/v1/me/online-courses/:code/quizzes/:id/attempts/:attemptId",
     ({ cookies, params, request }) =>
       oneAtATime(async () => {
         const found = await openQuiz(cookies, params);
@@ -924,7 +924,7 @@ export const learningHandlers: RequestHandler[] = [
   ),
 
   http.post(
-    "/api/me/online-courses/:code/quizzes/:id/attempts/:attemptId/submit",
+    "/api/v1/me/online-courses/:code/quizzes/:id/attempts/:attemptId/submit",
     ({ cookies, params, request }) =>
       oneAtATime(async () => {
         const found = await openQuiz(cookies, params);

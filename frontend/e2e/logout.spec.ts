@@ -34,7 +34,7 @@ for (const how of [503, 429, "offline"] as const) {
       await page.getByRole("menuitem", { name: "Log out" }).click();
     };
     await expect(chip).toBeVisible();
-    await breakApi(page, "/api/auth/logout", how);
+    await breakApi(page, "/api/v1/auth/logout", how);
     await logout();
     await expect(page.getByRole("alert").filter({ hasText: FAILED })).toBeVisible();
     await expect(chip).toBeVisible();
@@ -52,7 +52,7 @@ test("on a phone the menu closes and the message shows", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, "student@example.com", { next: "/en/account" });
   await expect(page.getByRole("heading", { name: "Profile details" })).toBeVisible();
-  await breakApi(page, "/api/auth/logout", 503);
+  await breakApi(page, "/api/v1/auth/logout", 503);
   await page.getByRole("banner").getByRole("button").last().click();
   await page.getByRole("dialog").getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -66,7 +66,7 @@ test("on a phone the staff menu closes and the message shows", async ({ page }) 
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, "admin@example.com", { next: "/admin" });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await breakApi(page, "/api/auth/logout", 503);
+  await breakApi(page, "/api/v1/auth/logout", 503);
   await page.getByRole("banner").getByRole("button").first().click();
   await page.getByRole("dialog").getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -87,7 +87,7 @@ test("a failed logout in the portal keeps the warning about unsaved work", async
     .getByRole("group", { name: "TEP Vuthy" })
     .getByRole("button", { name: "Late" })
     .click();
-  await breakApi(page, "/api/auth/logout", 503);
+  await breakApi(page, "/api/v1/auth/logout", 503);
 
   let asked = 0;
   page.on("dialog", (dialog) => {
@@ -107,7 +107,7 @@ test("the header does not offer Login when the API is down", async ({ page }) =>
   await page.addInitScript(() => {
     const real = window.fetch;
     window.fetch = (input, init) =>
-      (input instanceof Request ? input.url : String(input)).includes("/api/auth/me")
+      (input instanceof Request ? input.url : String(input)).includes("/api/v1/auth/me")
         ? Promise.resolve(new Response("{}", { status: 503 }))
         : real(input, init);
   });
@@ -131,7 +131,7 @@ test("a second click on Log out does not report a failure", async ({ page }) => 
     const calls: string[] = [];
     window.fetch = async (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
-      if (!url.includes("/api/auth/logout")) return real(input, init);
+      if (!url.includes("/api/v1/auth/logout")) return real(input, init);
       calls.push(url);
       if (calls.length > 1) return new Response("{}", { status: 429 });
       await new Promise((done) => setTimeout(done, 1000));
@@ -163,11 +163,13 @@ test("a page the browser brings back with its data loads again", async ({ page }
 test("Log out still works after the visitor stops the page load", async ({ page }) => {
   await login(page, "admin@example.com", { next: "/admin" });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // A request cut off by the stop is sent again, and its 401 would open the login page.
+  await page.waitForLoadState("networkidle");
   // Stop the first page load, as the browser's stop button would.
   await page.evaluate(() =>
     window.addEventListener("beforeunload", () => setTimeout(() => window.stop()), { once: true }),
   );
-  const answered = page.waitForResponse("**/api/auth/logout");
+  const answered = page.waitForResponse("**/api/v1/auth/logout");
   const logout = page.getByRole("button", { name: "Log out" });
   await logout.click();
   await answered;

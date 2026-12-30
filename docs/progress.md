@@ -2,6 +2,17 @@
 
 Newest entry first. Use the handoff template in `AGENT.md`.
 
+## 2026-12-30 | Merge the online LMS into `main` of academy_management_system | done on mocks
+
+- Branch: main.
+- Done: the online LMS and the move to the real API are together in `main`. Broken imports fixed (admin parts live in `features/admin/`). The sample API follows the new addresses: `/api/v1`, no `/admin/`, profile on `/auth/me`, registrations on `/enrollments`. A staff list and a public or student list that share an address are told apart by role and page. Trainers have a first and last name everywhere, and the new trainer fields may stay empty. Revoking a certificate works again. Deleted `frontend/{frontend,docs,.claude,.github}` and the second PLAN, CLAUDE, AGENT, LICENSE and docker-compose files in `frontend/`, copies of an older project that came in by accident; the root ones stay.
+- Not done: `docs/api-contract.md` still shows the old addresses.
+- Next step: settle the permission names below, then try the site with the real API.
+- Files touched: frontend/src/mocks, frontend/src/features/{admin,home,auth,membership}, frontend/src/lib/api/client.ts, frontend/src/messages/en.json, frontend/e2e.
+- Checks: lint ✓, typecheck ✓, unit tests ✓ (865), all 100 browser tests ✓ (7 after a fix or a rerun on clean data), builds with the LMS flag on and off ✓. Advisor: four faults in the move to the new addresses, fixed. Not tried with the real API.
+- Blockers / questions: none.
+- Requests for backend: (1) the permission codes in the API (such as `courses.read`) are not the names the site checks (such as `academy.manage`), so once the roles are loaded every staff member except the Super Admin loses their menus. Please agree one list. (2) Say how the API tells a staff list from a public one at the same address (`/courses`, `/events`, `/trainers`, `/memberships`, `/payments`, `/subscription-plans`). (3) Confirm which answers are wrapped in `{ success, data }`; most site calls expect the plain object.
+
 ## 2026-12-30 | Missing parts of the online LMS and a new lesson page (P3.2-06, P3.2-08, P3.3-01, P3.4-04, P3.4-09, P3.5-02, P3.5-03) | done on mocks
 
 - Branch: main.

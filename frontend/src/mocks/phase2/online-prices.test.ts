@@ -35,33 +35,28 @@ const cookie = (name: string) => ({
 const as = <T>(name: string, method: string, path: string, body?: unknown) =>
   callApi<T>("student", method, path, body, cookie(name));
 const promote = async (extra: Record<string, unknown> = {}) => {
-  const { status, body } = await callApi<{ promotion: Promotion }>(
-    "admin",
-    "POST",
-    "/admin/promotions",
-    {
-      type: "early_bird",
-      name: "Online offer",
-      percentOff: 20,
-      tiers: null,
-      startsAt: "2026-12-01T00:00",
-      endsAt: "2027-03-01T00:00",
-      courseCodes: [TAX],
-      categories: [],
-      freeCourseCodes: [],
-      maxUses: null,
-      enabled: true,
-      ...extra,
-    },
-  );
+  const { status, body } = await callApi<{ promotion: Promotion }>("admin", "POST", "/promotions", {
+    type: "early_bird",
+    name: "Online offer",
+    percentOff: 20,
+    tiers: null,
+    startsAt: "2026-12-01T00:00",
+    endsAt: "2027-03-01T00:00",
+    courseCodes: [TAX],
+    categories: [],
+    freeCourseCodes: [],
+    maxUses: null,
+    enabled: true,
+    ...extra,
+  });
   expect(status).toBe(201);
   return body.promotion;
 };
 const used = async (id: string) =>
-  (await callApi<{ promotion: Promotion }>("admin", "GET", `/admin/promotions/${id}`)).body
-    .promotion.usedCount;
+  (await callApi<{ promotion: Promotion }>("admin", "GET", `/promotions/${id}`)).body.promotion
+    .usedCount;
 const settings = async (body: unknown) =>
-  expect((await callApi("admin", "PATCH", "/admin/settings", body)).status).toBe(200);
+  expect((await callApi("admin", "PATCH", "/settings", body)).status).toBe(200);
 const page = async (name: string) => (await as<OnlineCourse>(name, "GET", MINE)).body;
 const card = async (name: string) =>
   (await as<Library>(name, "GET", "/me/online-courses")).body.courses.find((c) => c.code === TAX)!;
@@ -188,7 +183,7 @@ it("counts an order that cost nothing", async () => {
 it("replaces an unpaid order when another promotion took over at the same percent", async () => {
   const first = await promote({ name: "First" });
   const token = await order("empty");
-  await callApi("admin", "DELETE", `/admin/promotions/${first.id}`);
+  await callApi("admin", "DELETE", `/promotions/${first.id}`);
   const second = await promote({ name: "Second" });
   const next = await order("empty");
   expect(next).not.toBe(token);

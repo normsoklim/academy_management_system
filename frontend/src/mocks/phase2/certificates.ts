@@ -354,14 +354,14 @@ async function countLookup(by: "token" | "number") {
 }
 
 export const certificatesHandlers: RequestHandler[] = [
-  http.get("/api/me/certificates", async ({ cookies, request }) => {
+  http.get("/api/v1/certificates/my-certificates", async ({ cookies, request }) => {
     await delay(300);
     if (!(await hasActiveSession(cookies))) return unauthorized();
     const me = await mockUser(sessionEmail(cookies));
     if (me.role !== "student") return forbidden();
     const url = new URL(request.url);
     const own = (await certificateStore.read())
-      // Online certificates have their own page, GET /api/me/learning/certificates.
+      // Online certificates have their own page, GET /api/v1/me/learning/certificates.
       .filter((c) => c.studentId === me.id && c.kind === "batch")
       .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt) || b.number.localeCompare(a.number))
       .map((c) => ({
@@ -379,7 +379,7 @@ export const certificatesHandlers: RequestHandler[] = [
     return answer({ certificates: items, ...page });
   }),
 
-  http.get("/api/verify/number/:number", async ({ params }) => {
+  http.get("/api/v1/verify/number/:number", async ({ params }) => {
     await delay(300);
     const number = String(params.number).trim().toUpperCase();
     const found = (await certificateStore.read()).find((c) => c.number === number);
@@ -389,7 +389,7 @@ export const certificatesHandlers: RequestHandler[] = [
     return answer({ certificate: { status, courseTitle, issuedAt } });
   }),
 
-  http.get("/api/verify/:token", async ({ params }) => {
+  http.get("/api/v1/verify/:token", async ({ params }) => {
     await delay(300);
     // shortcut: no limiter in the mocks; this word shows the screen's "too many tries" state.
     if (params.token === "rate-limited") return answer({ code: "rate_limited" }, 429);
@@ -410,7 +410,7 @@ export const certificatesHandlers: RequestHandler[] = [
     });
   }),
 
-  http.get("/api/admin/certificates/candidates", async ({ cookies, request }) => {
+  http.get("/api/v1/certificates/candidates", async ({ cookies, request }) => {
     await delay(300);
     const me = await requirePermission(cookies, "certificates.view");
     if (me instanceof Response) return me;
@@ -436,7 +436,7 @@ export const certificatesHandlers: RequestHandler[] = [
     return HttpResponse.json({ candidates: items, ...page });
   }),
 
-  http.post("/api/admin/certificates", async ({ cookies, request }) => {
+  http.post("/api/v1/certificates", async ({ cookies, request }) => {
     const me = await requirePermission(cookies, "certificates.manage");
     if (me instanceof Response) return me;
     const parsed = issueSchema.safeParse(await request.json().catch(() => null));
@@ -457,7 +457,7 @@ export const certificatesHandlers: RequestHandler[] = [
     });
   }),
 
-  http.get("/api/admin/certificates", async ({ cookies, request }) => {
+  http.get("/api/v1/certificates", async ({ cookies, request }) => {
     await delay(300);
     const me = await requirePermission(cookies, "certificates.view");
     if (me instanceof Response) return me;
@@ -484,7 +484,7 @@ export const certificatesHandlers: RequestHandler[] = [
     return HttpResponse.json({ certificates: items.map(withoutToken), ...page, statusCounts });
   }),
 
-  http.post("/api/admin/certificates/:number/revoke", async ({ cookies, request, params }) => {
+  http.post("/api/v1/certificates/:id/revoke", async ({ cookies, request, params }) => {
     const me = await requirePermission(cookies, "certificates.manage");
     if (me instanceof Response) return me;
     const parsed = revokeSchema.safeParse(await request.json().catch(() => null));
@@ -495,7 +495,7 @@ export const certificatesHandlers: RequestHandler[] = [
       });
     return oneCertificateAtATime(async () => {
       const certificates = await certificateStore.read();
-      const found = certificates.find((c) => c.number === params.number);
+      const found = certificates.find((c) => c.number === params.id);
       if (!found) return problem(404, "certificate_not_found");
       if (found.status === "revoked") return problem(409, "invalid_status");
       const certificate: StoredCertificate = {
@@ -517,7 +517,7 @@ export const certificatesHandlers: RequestHandler[] = [
     });
   }),
 
-  http.get("/api/certificates/:number/pdf", async ({ cookies, params, request }) => {
+  http.get("/api/v1/certificates/:number/pdf", async ({ cookies, params, request }) => {
     if (!(await hasActiveSession(cookies))) return unauthorized();
     const me = await mockUser(sessionEmail(cookies));
     if (me.role !== "student" && me.role !== "coordinator" && me.role !== "admin")
@@ -560,7 +560,7 @@ export const certificatesHandlers: RequestHandler[] = [
     });
   }),
 
-  http.get("/api/admin/reports/certificates", async ({ cookies, request }) => {
+  http.get("/api/v1/reports/certificates", async ({ cookies, request }) => {
     await delay(300);
     const me = await requirePermission(cookies, "certificates.view");
     if (me instanceof Response) return me;

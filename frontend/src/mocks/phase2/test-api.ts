@@ -63,7 +63,7 @@ export async function callApi<T = Record<string, unknown>>(
   const isForm = body instanceof FormData;
   const response = await getResponse(
     phase2Handlers,
-    new Request(`http://localhost/api${path}`, {
+    new Request(`http://localhost/api/v1${path}`, {
       method,
       headers: { ...(isForm ? {} : { "Content-Type": "application/json" }), cookie, ...headers },
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),

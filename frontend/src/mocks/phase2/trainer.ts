@@ -97,11 +97,11 @@ const assessmentsOf = (b: BatchView): Assessments => ({
   rows: sorted(b).map((r) => ({ ...r, result: b.record.results[r.reference] ?? null })),
 });
 
-const ATTENDANCE = "/api/admin/batches/:id/sessions/:sessionId/attendance";
-const ASSESSMENTS = "/api/admin/batches/:id/assessments";
+const ATTENDANCE = "/api/v1/batches/:id/sessions/:sessionId/attendance";
+const ASSESSMENTS = "/api/v1/batches/:id/assessments";
 
 export const trainerHandlers = [
-  http.get("/api/trainer/batches", async ({ cookies }) => {
+  http.get("/api/v1/trainer/batches", async ({ cookies }) => {
     const me = await requirePermission(cookies, "own.batches");
     if (me instanceof Response) return me;
     await delay(300);
@@ -111,7 +111,7 @@ export const trainerHandlers = [
     return HttpResponse.json({ batches });
   }),
 
-  http.get("/api/trainer/batches/:id", async ({ cookies, params }) => {
+  http.get("/api/v1/trainer/batches/:id", async ({ cookies, params }) => {
     const me = await requirePermission(cookies, "own.batches");
     if (me instanceof Response) return me;
     await delay(300);
@@ -163,7 +163,7 @@ export const trainerHandlers = [
     return HttpResponse.json(attendanceOf(b, session));
   }),
 
-  http.get("/api/admin/batches/:id/attendance", async ({ cookies, params }) => {
+  http.get("/api/v1/batches/:id/attendance", async ({ cookies, params }) => {
     const me = await requirePermission(cookies, "batches.manage");
     if (me instanceof Response) return me;
     await delay(300);
@@ -195,7 +195,7 @@ export const trainerHandlers = [
     return HttpResponse.json(body);
   }),
 
-  http.get("/api/admin/reports/attendance", async ({ cookies, request }) => {
+  http.get("/api/v1/reports/students/overview", async ({ cookies, request }) => {
     const me = await requirePermission(cookies, "batches.manage");
     if (me instanceof Response) return me;
     await delay(300);

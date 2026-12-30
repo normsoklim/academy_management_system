@@ -69,7 +69,7 @@ function GoogleSignIn({ next }: { next?: string | null }) {
   return (
     <>
       <a
-        href={`/api/auth/google?${query}`}
+        href={`/api/v1/auth/google?${query}`}
         className="mt-8 flex h-[52px] items-center justify-center gap-3 rounded-full border border-border bg-card text-[15px] font-bold transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         <GoogleIcon />
@@ -137,11 +137,13 @@ export function LoginForm() {
   async function onSubmit(values: LoginInput) {
     setFailure(null);
     try {
-      await login(values);
+      const { user } = await login(values);
       // So the page that opens next starts with the right look.
       if (features.membership && !staffLogin) await noteMembership();
+      // A Super Admin goes straight to the admin dashboard.
+      const destination = user.role === "superadmin" ? `/${locale}/admin` : (next ?? `/${locale}`);
       // Full load so the header and server pages see the new session cookie.
-      window.location.assign(next ?? `/${locale}`);
+      window.location.assign(destination);
     } catch (e) {
       if (!applyFieldErrors(e, setError)) setFailure(errorStatus(e));
     }

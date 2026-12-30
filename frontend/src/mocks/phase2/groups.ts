@@ -364,11 +364,11 @@ function summary(group: StoredGroup): AdminGroupRegistration {
   return copy as AdminGroupRegistration;
 }
 
-const BASE = "/api/admin/group-registrations";
+const BASE = "/api/v1/group-registrations";
 const notFound = () => problem(404, "group_not_found");
 
 export const groupsHandlers: RequestHandler[] = [
-  http.post("/api/group-registrations", async ({ request, cookies }) => {
+  http.post("/api/v1/group-registrations", async ({ request, cookies }) => {
     if (sessionExpired(cookies)) return unauthorized();
     const signedIn = await hasActiveSession(cookies);
     if (signedIn && (await mockUser(sessionEmail(cookies))).role !== "student")

@@ -48,7 +48,7 @@ describe("buildItems", () => {
     const [first, second] = buildItems(
       [event],
       [webinar({ trainerId: "T1" })],
-      [{ id: "T1", name: "Mr. CHAN Rithy" }],
+      [{ id: "T1", firstName: "Mr. CHAN", lastName: "Rithy" }],
       now,
     );
     expect(first).toMatchObject({ code: "EVT-2026-00001", status: "open" });

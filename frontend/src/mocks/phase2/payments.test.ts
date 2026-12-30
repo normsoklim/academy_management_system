@@ -13,11 +13,11 @@ afterEach(() => vi.unstubAllGlobals());
 type One = { payment: AdminPaymentDetail; errors?: Record<string, string>; code?: string };
 type List = { payments: AdminPayment[]; total: number; statusCounts: Record<string, number> };
 
-const get = (id: string) => callApi<One>("finance", "GET", `/admin/payments/${id}`);
+const get = (id: string) => callApi<One>("finance", "GET", `/payments/${id}`);
 const verify = (id: string, body: object) =>
-  callApi<One>("finance", "POST", `/admin/payments/${id}/verify`, body);
+  callApi<One>("finance", "POST", `/payments/${id}/verify`, body);
 const refund = (id: string, body: object, key: string = crypto.randomUUID()) =>
-  callApi<One>("finance", "POST", `/admin/payments/${id}/refunds`, body, {
+  callApi<One>("finance", "POST", `/payments/${id}/refunds`, body, {
     "Idempotency-Key": key,
   });
 const manual = (amountCents: number, extra: object = {}) => ({
@@ -54,19 +54,16 @@ describe("access", () => {
     ["admin", 200, 403],
     ["finance", 200, 200],
   ] as const)("%s reads %i and writes %i", async (role, read, write) => {
-    expect((await callApi(role, "GET", "/admin/payments")).status).toBe(read);
-    expect((await callApi(role, "GET", "/admin/payments/PAY-2026-000011")).status).toBe(read);
-    const result = await callApi(role, "POST", "/admin/payments/PAY-2026-000011/verify", {
+    // A student gets their own payments from the same address.
+    expect((await callApi(role, "GET", "/payments")).status).toBe(role === "student" ? 200 : read);
+    expect((await callApi(role, "GET", "/payments/PAY-2026-000011")).status).toBe(read);
+    const result = await callApi(role, "POST", "/payments/PAY-2026-000011/verify", {
       decision: "approve",
     });
     expect(result.status).toBe(write);
-    const refunded = await callApi(
-      role,
-      "POST",
-      "/admin/payments/PAY-2026-000002/refunds",
-      manual(100),
-      { "Idempotency-Key": crypto.randomUUID() },
-    );
+    const refunded = await callApi(role, "POST", "/payments/PAY-2026-000002/refunds", manual(100), {
+      "Idempotency-Key": crypto.randomUUID(),
+    });
     expect(refunded.status).toBe(write === 200 ? 201 : write);
   });
 });
@@ -76,14 +73,14 @@ describe("list", () => {
     const { body } = await callApi<List>(
       "finance",
       "GET",
-      "/admin/payments?status=pending_verification&status=under_review&sort=oldest",
+      "/payments?status=pending_verification&status=under_review&sort=oldest",
     );
     expect(body.payments.map((p) => p.id.slice(-2))).toEqual(["11", "15", "16", "18", "19"]);
     expect(body.statusCounts.paid).toBeGreaterThan(0);
   });
 
   it("says who checked each payment and what the queue needs", async () => {
-    const { body } = await callApi<List>("finance", "GET", "/admin/payments?pageSize=100");
+    const { body } = await callApi<List>("finance", "GET", "/payments?pageSize=100");
     const row = (n: string) => body.payments.find((p) => p.id.endsWith(n))!;
     expect(row("02")).toMatchObject({ checkedBy: "bakong", receivedCents: row("02").amountCents });
     expect(row("03").checkedBy).toBe("finance");
@@ -92,9 +89,9 @@ describe("list", () => {
   });
 
   it("filters refund due and searches document numbers", async () => {
-    const due = await callApi<List>("admin", "GET", "/admin/payments?refundDue=true");
+    const due = await callApi<List>("admin", "GET", "/payments?refundDue=true");
     expect(due.body.payments.map((p) => p.id)).toEqual(["PAY-2026-000012"]);
-    const found = await callApi<List>("admin", "GET", "/admin/payments?q=RCP-2026-000002");
+    const found = await callApi<List>("admin", "GET", "/payments?q=RCP-2026-000002");
     expect(found.body.payments.map((p) => p.id)).toEqual(["PAY-2026-000002"]);
   });
 });
@@ -141,12 +138,7 @@ describe("verify", () => {
 describe("refund", () => {
   it("requires a key and never refunds twice with the same one", async () => {
     const id = "PAY-2026-000002";
-    const none = await callApi<One>(
-      "finance",
-      "POST",
-      `/admin/payments/${id}/refunds`,
-      manual(100),
-    );
+    const none = await callApi<One>("finance", "POST", `/payments/${id}/refunds`, manual(100));
     expect(none.body.code).toBe("idempotency_key_required");
     const key = crypto.randomUUID();
     await refund(id, manual(400), key);

@@ -19,7 +19,7 @@ async function open(page: Page, email: string) {
 const api = (page: Page, path: string, method = "GET", body?: unknown) =>
   page.evaluate(
     async ([path, method, body]) => {
-      const response = await fetch(`/api${path}`, {
+      const response = await fetch(`/api/v1${path}`, {
         method,
         headers: body ? { "Content-Type": "application/json" } : {},
         body,
@@ -88,7 +88,7 @@ test("a student buys a course, finishes it and gets a certificate that checks as
           Date.now = real;
         }
       },
-      [`/api${path}/progress`, lesson.durationSeconds, i + 1] as const,
+      [`/api/v1${path}/progress`, lesson.durationSeconds, i + 1] as const,
     );
     expect(saved.done, lesson.id).toBe(true);
   }

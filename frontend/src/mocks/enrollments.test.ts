@@ -17,7 +17,7 @@ type Body = EnrollmentResult & { code?: string };
 async function api<T = Body>(method: string, path: string, body?: object, cookie = "") {
   const response = await getResponse(
     handlers,
-    new Request(`http://localhost/api${path}`, {
+    new Request(`http://localhost/api/v1${path}`, {
       method,
       headers: { "Content-Type": "application/json", cookie },
       body: body && JSON.stringify(body),
@@ -44,7 +44,7 @@ const enroll = (extra: object = {}, cookie = "") =>
   );
 const FREE = { freeCourseCode: "IT2701-101" };
 const setStatus = (reference: string, status: string) =>
-  api("PATCH", `/admin/registrations/${reference}`, { status }, signedIn("admin@example.com"));
+  api("PATCH", `/enrollments/${reference}`, { status }, signedIn("admin@example.com"));
 const statusOf = async (reference: string) =>
   (await readRegistrations()).find((r) => r.reference === reference)?.status;
 const wait = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000);
@@ -138,7 +138,7 @@ it("keeps counting a paid use after staff cancel the seat, and when the offer is
   const offer = (await promotionsStore.read()).find((p) => p.id === "prm-006")!;
   const edited = await api<{ promotion: { usedCount: number } }>(
     "PATCH",
-    "/admin/promotions/prm-006",
+    "/promotions/prm-006",
     { ...offer, enabled: false },
     signedIn("admin@example.com"),
   );
@@ -191,7 +191,7 @@ describe("a group and a single student", () => {
     );
     expect(mine.body.enrollments).toMatchObject([{ courseCode: "HR2701-101", payToken: null }]);
     const alone = await enroll({ email: attendee }, signedIn(attendee));
-    const payments = await api("GET", "/me/payments", undefined, signedIn(attendee));
+    const payments = await api("GET", "/payments", undefined, signedIn(attendee));
     expect(JSON.stringify([mine.body, alone.body, payments.body])).not.toContain(payToken);
   });
 });

@@ -11,7 +11,7 @@ import { cambodiaDate, daysLeft } from "@/features/admin/memberships/rules";
 import { cancelSchema, extendSchema } from "@/features/admin/memberships/schema";
 import type { Membership } from "@/features/membership/api";
 
-import { invalid } from "../session";
+import { invalid, wantsStaffList } from "../session";
 import { fieldErrors, mockStore, pageOf, problem, recordAudit, requirePermission } from "./store";
 import { settleAndClose } from "./checkout";
 import {
@@ -395,8 +395,28 @@ const notFound = () => problem(404, "membership_not_found");
 const invalidStatus = () => problem(409, "invalid_status");
 
 export const membershipsHandlers: RequestHandler[] = [
+  http.get("/api/v1/memberships", async ({ request, cookies }) => {
+    if (!(await wantsStaffList(cookies, "memberships.manage"))) return;
+    const params = new URL(request.url).searchParams;
+    const q = (params.get("q") ?? "").trim().toLowerCase();
+    const matching = (await readAll())
+      .map(view)
+      .filter((m) => `${m.name} ${m.email} ${m.studentId ?? ""}`.toLowerCase().includes(q));
+    const statusCounts: Record<string, number> = {};
+    for (const m of matching) statusCounts[m.status] = (statusCounts[m.status] ?? 0) + 1;
+    const wanted = params
+      .getAll("status")
+      .filter((s) => (MEMBERSHIP_STATUSES as readonly string[]).includes(s));
+    const { items, ...page } = pageOf(
+      wanted.length ? matching.filter((m) => wanted.includes(m.status)) : matching,
+      params,
+    );
+    await delay(300);
+    return HttpResponse.json({ memberships: items, ...page, statusCounts });
+  }),
+
   // Student side. Sign in as a seeded member (e.g. nhem.dalin@example.com) to see each state.
-  http.get("/api/me/membership", async ({ cookies }) => {
+  http.get("/api/v1/memberships", async ({ cookies }) => {
     const me = await requirePermission(cookies, "own.records");
     if (me instanceof Response) return me;
     await delay(300);
@@ -404,7 +424,7 @@ export const membershipsHandlers: RequestHandler[] = [
     return HttpResponse.json({ membership: m ? await studentView(m) : null });
   }),
 
-  http.post("/api/me/membership", async ({ cookies }) => {
+  http.post("/api/v1/memberships/purchase", async ({ cookies }) => {
     const me = await requirePermission(cookies, "own.pay");
     if (me instanceof Response) return me;
     await delay(400);
@@ -449,7 +469,7 @@ export const membershipsHandlers: RequestHandler[] = [
     });
   }),
 
-  http.post("/api/me/membership/renew", async ({ cookies }) => {
+  http.post("/api/v1/memberships/renew", async ({ cookies }) => {
     const me = await requirePermission(cookies, "own.pay");
     if (me instanceof Response) return me;
     await delay(400);
@@ -472,7 +492,7 @@ export const membershipsHandlers: RequestHandler[] = [
     });
   }),
 
-  http.post("/api/me/membership/cancel", async ({ cookies }) => {
+  http.post("/api/v1/memberships/cancel", async ({ cookies }) => {
     const me = await requirePermission(cookies, "own.pay");
     if (me instanceof Response) return me;
     await delay(400);
@@ -490,29 +510,8 @@ export const membershipsHandlers: RequestHandler[] = [
   }),
 
   // shortcut: membership payments only, with mock ids; P2.3-10 (My payments) adds the other types.
-  http.get("/api/admin/memberships", async ({ request, cookies }) => {
-    const me = await requirePermission(cookies, "memberships.manage");
-    if (me instanceof Response) return me;
-    const params = new URL(request.url).searchParams;
-    const q = (params.get("q") ?? "").trim().toLowerCase();
-    const matching = (await readAll())
-      .map(view)
-      .filter((m) => `${m.name} ${m.email} ${m.studentId ?? ""}`.toLowerCase().includes(q));
-    const statusCounts: Record<string, number> = {};
-    for (const m of matching) statusCounts[m.status] = (statusCounts[m.status] ?? 0) + 1;
-    const wanted = params
-      .getAll("status")
-      .filter((s) => (MEMBERSHIP_STATUSES as readonly string[]).includes(s));
-    const { items, ...page } = pageOf(
-      wanted.length ? matching.filter((m) => wanted.includes(m.status)) : matching,
-      params,
-    );
-    await delay(300);
-    return HttpResponse.json({ memberships: items, ...page, statusCounts });
-  }),
-
   http.post<{ id: string }>(
-    "/api/admin/memberships/:id/extend",
+    "/api/v1/memberships/:id/extend",
     async ({ request, cookies, params }) => {
       const me = await requirePermission(cookies, "memberships.manage");
       if (me instanceof Response) return me;
@@ -552,7 +551,7 @@ export const membershipsHandlers: RequestHandler[] = [
   ),
 
   http.post<{ id: string }>(
-    "/api/admin/memberships/:id/cancel",
+    "/api/v1/memberships/:id/cancel",
     async ({ request, cookies, params }) => {
       const me = await requirePermission(cookies, "memberships.manage");
       if (me instanceof Response) return me;
@@ -576,7 +575,7 @@ export const membershipsHandlers: RequestHandler[] = [
     },
   ),
 
-  http.post<{ id: string }>("/api/admin/memberships/:id/resume", async ({ cookies, params }) => {
+  http.post<{ id: string }>("/api/v1/memberships/:id/resume", async ({ cookies, params }) => {
     const me = await requirePermission(cookies, "memberships.manage");
     if (me instanceof Response) return me;
     const all = await readAll();
@@ -594,7 +593,7 @@ export const membershipsHandlers: RequestHandler[] = [
     return HttpResponse.json({ membership: view(m) });
   }),
 
-  http.post<{ id: string }>("/api/admin/memberships/:id/reminder", async ({ cookies, params }) => {
+  http.post<{ id: string }>("/api/v1/memberships/:id/reminder", async ({ cookies, params }) => {
     const me = await requirePermission(cookies, "memberships.manage");
     if (me instanceof Response) return me;
     const all = await readAll();
@@ -611,7 +610,7 @@ export const membershipsHandlers: RequestHandler[] = [
     return HttpResponse.json({ membership: view(m) });
   }),
 
-  http.get("/api/admin/reports/memberships", async ({ request, cookies }) => {
+  http.get("/api/v1/reports/memberships", async ({ request, cookies }) => {
     const me = await requirePermission(cookies, "memberships.manage");
     if (me instanceof Response) return me;
     const params = new URL(request.url).searchParams;

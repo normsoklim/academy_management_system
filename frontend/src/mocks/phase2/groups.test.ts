@@ -15,7 +15,7 @@ import { promotionsStore } from "./promotions";
 import { auditStore } from "./store";
 import { callApi, stubStores } from "./test-api";
 
-const BASE = "/admin/group-registrations";
+const BASE = "/group-registrations";
 const path = (n: number) => `${BASE}/GRP-2026-00000${n}`;
 type Body = { code?: string; seatsLeft?: number; emails?: string[]; errors?: object };
 const HOUR = 3_600_000;
@@ -313,9 +313,9 @@ describe("paying for a group", () => {
 
   it("shows the payment to the organizer only", async () => {
     const listed = async (id: string) =>
-      (
-        await callApi<{ payments: MyPayment[] }>("student", "GET", "/me/payments")
-      ).body.payments.some((p) => p.reference === id);
+      (await callApi<{ payments: MyPayment[] }>("student", "GET", "/payments")).body.payments.some(
+        (p) => p.reference === id,
+      );
     const own = await registered();
     await startPay(own);
     expect(await listed(own)).toBe(true);
@@ -371,10 +371,10 @@ describe("paying for a group", () => {
     const review = await callApi<{ payments: AdminPayment[] }>(
       "finance",
       "GET",
-      `/admin/payments?q=${id}&status=under_review`,
+      `/payments?q=${id}&status=under_review`,
     );
     const paymentId = review.body.payments[0]!.id;
-    const verified = await callApi("finance", "POST", `/admin/payments/${paymentId}/verify`, {
+    const verified = await callApi("finance", "POST", `/payments/${paymentId}/verify`, {
       decision: "approve",
       reason: "Money received",
     });
@@ -397,7 +397,7 @@ describe("paying for a group", () => {
     const id = await registered();
     const waiting = (await register({ ...form(20), attendees: [] })).body.id;
     const batch = (await loadBatches()).courses.find((c) => c.code === "TAX2701-101")!;
-    const cancelled = await callApi("admin", "POST", `/admin/batches/${batch.id}/status`, {
+    const cancelled = await callApi("admin", "POST", `/batches/${batch.id}/status`, {
       status: "cancelled",
       reason: "No trainer",
     });
@@ -420,12 +420,12 @@ describe("paying for a group", () => {
     const found = await callApi<{ payments: AdminPayment[] }>(
       "finance",
       "GET",
-      `/admin/payments?q=${id}&status=pending_verification`,
+      `/payments?q=${id}&status=pending_verification`,
     );
     const rejected = await callApi(
       "finance",
       "POST",
-      `/admin/payments/${found.body.payments[0]!.id}/verify`,
+      `/payments/${found.body.payments[0]!.id}/verify`,
       { decision: "reject", reason: "No money arrived" },
     );
     expect(rejected.status).toBe(200);
