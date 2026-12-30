@@ -23,7 +23,7 @@ it("joins a list in both languages", () => {
 });
 
 it("counts today's tries, and none on the day after a failed one", () => {
-  const attempt = { id: "a", questions: [], answers: {} };
+  const attempt = { id: "a", questions: [], answers: {}, secondsLeft: null };
   expect(tryNumber({ attempt, triesPerDay: 3, triesLeft: 3 })).toBe(1);
   expect(tryNumber({ attempt: null, triesPerDay: 3, triesLeft: 2 })).toBe(1);
   expect(tryNumber({ attempt, triesPerDay: 3, triesLeft: 2 })).toBe(2);

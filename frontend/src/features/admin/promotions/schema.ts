@@ -7,6 +7,9 @@ import { CATEGORY_CODES, type CategoryCode } from "@/components/ui/category-badg
 export const PROMOTION_TYPES = ["early_bird", "fifty_off", "buy_one_get_one", "group"] as const;
 export type PromotionType = (typeof PROMOTION_TYPES)[number];
 
+/** The types that can cover an online course (D17, P3.2-06). */
+export const coversOnline = (type: PromotionType) => type === "early_bird" || type === "fifty_off";
+
 export const DEFAULT_TIERS = [
   { minAttendees: 2, maxAttendees: 4, percentOff: 5 },
   { minAttendees: 5, maxAttendees: 9, percentOff: 10 },

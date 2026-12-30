@@ -14,6 +14,10 @@ export type Attempt = {
   passMark: number;
   answers: Answers;
   submittedAt: string | null;
+  /** Fixed at the start, so a later rule change never touches this try. Not on old tries. */
+  minutes?: number | null;
+  endsAt?: string | null;
+  timedOut?: boolean;
 };
 /** By `course/quiz`, oldest first. */
 type Tries = Record<string, Attempt[]>;
@@ -23,11 +27,52 @@ const noTries: Tries = {};
 export const triesStore = (email: string) => mockStore(`quiz-tries:${email}`, noTries);
 
 // shortcut: one queue for each browser tab; the backend needs a transaction and a unique open try.
-let queue: Promise<unknown> = Promise.resolve();
-export function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
-  const result = queue.then(work);
-  queue = result.catch(() => undefined);
-  return result;
+function newQueue() {
+  let queue: Promise<unknown> = Promise.resolve();
+  return <T>(work: () => Promise<T>): Promise<T> => {
+    const result = queue.then(work);
+    queue = result.catch(() => undefined);
+    return result;
+  };
+}
+export const oneAtATime = newQueue();
+
+// Its own queue: reading a course closes tries too, also from inside the quiz queue.
+const oneWrite = newQueue();
+export const updateTries = (email: string, change: (all: Tries) => Tries) =>
+  oneWrite(async () => {
+    const store = triesStore(email);
+    const next = change(await store.read());
+    await store.write(next);
+    return next;
+  });
+
+export const isExpired = (a: Attempt, now = Date.now()) =>
+  !a.submittedAt && Boolean(a.endsAt) && Date.parse(a.endsAt!) <= now;
+
+/**
+ * A try whose time is up is handed in as saved, at the moment it ran out. One that no longer
+ * `counts` (its quiz is closed to the student) is dropped, so it neither passes nor uses a try.
+ */
+export function closeExpired(
+  all: Tries,
+  counts: (key: string, endsAt: string, now: Tries) => boolean,
+): Tries {
+  const now = Date.now();
+  // In the order they ended: a quiz that passed this way can open the final quiz.
+  const ended = Object.entries(all)
+    .flatMap(([key, tries]) => tries.filter((a) => isExpired(a, now)).map((a) => ({ key, a })))
+    .sort((x, y) => Date.parse(x.a.endsAt!) - Date.parse(y.a.endsAt!));
+  let next = all;
+  for (const { key, a } of ended) {
+    const closed = counts(key, a.endsAt!, next)
+      ? [{ ...a, submittedAt: a.endsAt!, timedOut: true }]
+      : [];
+    const { [key]: tries, ...rest } = next;
+    const left = tries!.flatMap((t) => (t.id === a.id ? closed : [t]));
+    next = left.length ? { ...rest, [key]: left } : rest;
+  }
+  return next;
 }
 
 const isRight = (q: AnsweredQuestion, answers: Answers) => {
@@ -49,12 +94,15 @@ export function triesLeft(tries: Attempt[], perDay: number | null) {
 
 export function newTry({ quizzes, rules }: LiveCourse, quizId: string): Attempt {
   const questions = quizzes[quizId]!;
+  const minutes = rules.quizMinutes;
   return {
     id: crypto.randomUUID(),
     questions,
     passMark: Math.ceil((questions.length * rules.passPercent) / 100),
     answers: {},
     submittedAt: null,
+    minutes,
+    endsAt: minutes ? new Date(Date.now() + minutes * 60_000).toISOString() : null,
   };
 }
 
@@ -90,6 +138,7 @@ function resultOf(attempt: Attempt, final: boolean): NonNullable<OnlineQuiz["res
     passMark: attempt.passMark,
     passed,
     submittedAt: attempt.submittedAt!,
+    timedOut: attempt.timedOut ?? false,
     review:
       final && !passed
         ? null
@@ -134,6 +183,7 @@ export function quizView(
     passMark: current.passMark,
     triesPerDay: course.rules.triesPerDay,
     triesLeft: left,
+    minutes: open ? (open.minutes ?? null) : course.rules.quizMinutes,
     nextTryAt:
       done || left !== 0
         ? null
@@ -148,6 +198,9 @@ export function quizView(
             options,
           })),
           answers: open.answers,
+          secondsLeft: open.endsAt
+            ? Math.max(0, Math.ceil((Date.parse(open.endsAt) - Date.now()) / 1000))
+            : null,
         }
       : null,
     result: shown ? resultOf(shown, final) : null,

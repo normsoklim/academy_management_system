@@ -10,11 +10,13 @@ import { useFieldArray, useForm, useWatch, type FieldErrors } from "react-hook-f
 import { Button } from "@/components/admin/button";
 import { CATEGORY_CODES } from "@/components/ui/category-badge";
 import { controlClass, ControlField } from "@/features/admin/courses/CourseParts";
+import { getStudioCourses, type StudioCourse } from "@/features/admin/online-courses/api";
 import { isoToLocalInput } from "@/features/admin/courses/schema";
 import { applyFieldErrors, errorStatus } from "@/features/auth/components/FormParts";
 import { getAdminCourses, type AdminCourse } from "@/lib/api/client";
 import { can } from "@/lib/auth/permissions";
 import { useSession } from "@/lib/auth/session";
+import { features } from "@/lib/features";
 import { cn } from "@/lib/utils";
 
 import { ADMIN_BTN_OUTLINE, ADMIN_PANEL, AdminPageHeader } from "../components/AdminPage";
@@ -22,6 +24,7 @@ import { createPromotion, getPromotion, updatePromotion, type Promotion } from "
 import { LoadError } from "./LoadError";
 import {
   courseChoices,
+  coversOnline,
   DEFAULT_TIERS,
   PROMOTION_TYPES,
   promotionSchema,
@@ -31,7 +34,7 @@ import {
 
 type Loaded = {
   attempt: number;
-  data?: { courses: AdminCourse[]; promotion?: Promotion };
+  data?: { courses: AdminCourse[]; online: StudioCourse[]; promotion?: Promotion };
   failure?: "notFound" | "generic";
 };
 
@@ -44,9 +47,13 @@ export function PromotionEditor({ id }: { id?: string }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getAdminCourses(), id ? getPromotion(id) : null]).then(
-      ([{ courses }, one]) =>
-        active && setLoaded({ attempt, data: { courses, promotion: one?.promotion } }),
+    Promise.all([
+      getAdminCourses(),
+      id ? getPromotion(id) : null,
+      features.lms ? getStudioCourses() : { courses: [] },
+    ]).then(
+      ([{ courses }, one, { courses: online }]) =>
+        active && setLoaded({ attempt, data: { courses, online, promotion: one?.promotion } }),
       (e) =>
         active &&
         errorStatus(e) !== 401 &&
@@ -110,7 +117,15 @@ const FOCUS_ORDER = [
   "maxUses",
 ] as const;
 
-function PromotionForm({ courses, promotion }: { courses: AdminCourse[]; promotion?: Promotion }) {
+function PromotionForm({
+  courses,
+  online,
+  promotion,
+}: {
+  courses: AdminCourse[];
+  online: StudioCourse[];
+  promotion?: Promotion;
+}) {
   const tp = useTranslations("Admin.promotions");
   const router = useRouter();
   const [failure, setFailure] = useState<"typeLocked" | "generic" | null>(null);
@@ -120,6 +135,8 @@ function PromotionForm({ courses, promotion }: { courses: AdminCourse[]; promoti
     handleSubmit,
     setError,
     setFocus,
+    setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<PromotionFormValues, unknown, PromotionInput>({
     resolver: zodResolver(promotionSchema),
@@ -181,8 +198,14 @@ function PromotionForm({ courses, promotion }: { courses: AdminCourse[]; promoti
     field: "categories" | "courseCodes" | "freeCourseCodes",
     legend: string,
     options: { value: string; label: string }[],
+    hint?: string,
   ) => (
-    <fieldset aria-describedby={error(field) ? `${field}-error` : undefined}>
+    <fieldset
+      aria-describedby={
+        [hint && `${field}-hint`, error(field) && `${field}-error`].filter(Boolean).join(" ") ||
+        undefined
+      }
+    >
       <legend className="mb-1.5 text-[12px] font-bold">{legend}</legend>
       <div
         className={cn(
@@ -202,6 +225,11 @@ function PromotionForm({ courses, promotion }: { courses: AdminCourse[]; promoti
           </label>
         ))}
       </div>
+      {hint ? (
+        <p id={`${field}-hint`} className="mt-1.5 text-xs text-admin-muted">
+          {hint}
+        </p>
+      ) : null}
       {error(field) ? (
         <p id={`${field}-error`} role="alert" className="mt-1.5 text-sm text-destructive">
           {error(field)}
@@ -210,11 +238,21 @@ function PromotionForm({ courses, promotion }: { courses: AdminCourse[]; promoti
     </fieldset>
   );
   const saved = [...(promotion?.courseCodes ?? []), ...(promotion?.freeCourseCodes ?? [])];
-  const courseOptions = courseChoices(courses, saved).map(({ code, course }) => {
+  const isOnline = (code: string) => online.some((c) => c.code === code);
+  const courseOptions = courseChoices(
+    courses,
+    saved.filter((code) => !isOnline(code)),
+  ).map(({ code, course }) => {
     const label = course ? `${code} · ${course.title}` : code;
     const unpublished = course && course.status !== "published";
     return { value: code, label: unpublished ? tp("form.notPublished", { course: label }) : label };
   });
+  const onlineOptions = coversOnline(type)
+    ? online.map((c) => ({
+        value: c.code,
+        label: `${c.code} · ${c.title} (${tp("form.onlineCourse")})`,
+      }))
+    : [];
 
   return (
     <form
@@ -247,7 +285,16 @@ function PromotionForm({ courses, promotion }: { courses: AdminCourse[]; promoti
                 id="pr-type"
                 className={controlClass}
                 {...invalid("type", describedBy)}
-                {...register("type")}
+                {...register("type", {
+                  // A hidden checkbox keeps its tick, and the API would refuse the code.
+                  onChange: () => {
+                    if (!coversOnline(getValues("type")))
+                      setValue(
+                        "courseCodes",
+                        getValues("courseCodes").filter((code) => !isOnline(code)),
+                      );
+                  },
+                })}
               >
                 {PROMOTION_TYPES.map((value) => (
                   <option key={value} value={value}>
@@ -367,7 +414,12 @@ function PromotionForm({ courses, promotion }: { courses: AdminCourse[]; promoti
         tp("form.categories"),
         CATEGORY_CODES.map((c) => ({ value: c, label: c })),
       )}
-      {checks("courseCodes", tp("form.courses"), courseOptions)}
+      {checks(
+        "courseCodes",
+        tp("form.courses"),
+        [...courseOptions, ...onlineOptions],
+        onlineOptions.length ? tp("form.onlineHint") : undefined,
+      )}
       {type === "buy_one_get_one"
         ? checks("freeCourseCodes", tp("form.freeCourses"), courseOptions)
         : null}

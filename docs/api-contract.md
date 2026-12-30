@@ -1172,7 +1172,7 @@ Response: `200 { "summary": { active, new, renewed, cancelled, expired, expiring
 
 > Status: **draft**. Admin only (D29). Four types; the server rules decide which one applies.
 
-`Promotion`: `{ id, type: "early_bird"|"fifty_off"|"buy_one_get_one"|"group", name, percentOff: number|null, tiers: [{ minAttendees, maxAttendees, percentOff }]|null, startsAt, endsAt, courseCodes: string[], categories: ("AI"|"LAW"|"TAX"|"HR"|"IT"|"BUS")[], freeCourseCodes: string[], maxUses: number|null, enabled, state: "scheduled"|"running"|"ended"|"disabled", usedCount, createdAt, updatedAt }`. A course is eligible if its code or its category is listed.
+`Promotion`: `{ id, type: "early_bird"|"fifty_off"|"buy_one_get_one"|"group", name, percentOff: number|null, tiers: [{ minAttendees, maxAttendees, percentOff }]|null, startsAt, endsAt, courseCodes: string[], categories: ("AI"|"LAW"|"TAX"|"HR"|"IT"|"BUS")[], freeCourseCodes: string[], maxUses: number|null, enabled, state: "scheduled"|"running"|"ended"|"disabled", usedCount, createdAt, updatedAt }`. A course is eligible if its code or its category is listed. That includes online courses for `early_bird` and `fifty_off` only (P3.2-06): an online code in `courseCodes` of another type, or in `freeCourseCodes`, gives `coursesInvalid`.
 
 - `early_bird`: `percentOff` 1 to 99, default 20; `endsAt` is the early bird deadline and is compared with the time of enrollment (proposed, D20).
 - `fifty_off`: `percentOff` is always 50 (proposed, D19).
@@ -1456,7 +1456,7 @@ Status: draft
 Auth: student
 Request: none. Search and filters run in the browser while the list is short.
 Response: `200 { "courses": LibraryCourse[], "pass": LearningPass|null, "passOffer": { priceCents, courseCount }|null }`. Every published online course, and unpublished ones this student can still open. `passOffer` is null while the pass is not on sale.
-`LibraryCourse`: `code`, `title`, `category`, `completedAt`, `access`, `locked`, `modules` and `next` as in `LearningCourse`, plus `{ trainer, lessons, quizzes, durationSeconds, priceCents, yourPriceCents, passEligible, accessPeriod: { count, unit: "day"|"month" }, published: boolean, certificateStatus }`. `trainer` is `{ id: string|null, name }`; `id` is null for a team of the Academy. `quizzes` counts the final quiz here, so `lessons + quizzes` is the number of steps. `yourPriceCents` is what this student pays now: the member price for a member (D35), else `priceCents`. `access` is empty when the student cannot open the course. `next` is then null; for a course that is open but not started it is the first step. `certificateStatus` is `certificate.status` of `LearningCourse`. `accessPeriod` is how long a purchase opens the course (D37). `published` is false for a course that is no longer offered and that this student can still open. The learning pass page uses this answer too, with `GET /api/membership/plan`; the member discount never applies to the pass (D35).
+`LibraryCourse`: `code`, `title`, `category`, `completedAt`, `access`, `locked`, `modules` and `next` as in `LearningCourse`, plus `{ trainer, lessons, quizzes, durationSeconds, priceCents, yourPriceCents, promotion, passEligible, accessPeriod: { count, unit: "day"|"month" }, published: boolean, certificateStatus }`. `trainer` is `{ id: string|null, name }`; `id` is null for a team of the Academy. `quizzes` counts the final quiz here, so `lessons + quizzes` is the number of steps. `yourPriceCents` is what this student pays now, after the member benefit or the promotion that applies (D17, D35), else `priceCents`. `promotion` is as in `CourseItem`. `access` is empty when the student cannot open the course. `next` is then null; for a course that is open but not started it is the first step. `certificateStatus` is `certificate.status` of `LearningCourse`. `accessPeriod` is how long a purchase opens the course (D37). `published` is false for a course that is no longer offered and that this student can still open. The learning pass page uses this answer too, with `GET /api/membership/plan`; the member discount never applies to the pass (D35).
 Never included: video URLs, playback tokens and quiz answers.
 Errors: `401`, `403 { "code": "forbidden" }` for staff.
 
@@ -1474,8 +1474,9 @@ Errors: `401`, `403 { "code": "forbidden" }` for staff, `404 { "code": "course_n
 Status: draft
 Auth: student
 Request: none. The API sets the price: `yourPriceCents` at this moment, stored in the order.
-An open order that nobody started to pay is replaced when the price or the access period has changed. The order stores `accessPeriod`, and `CheckoutOrder.accessPeriod` returns it (null for every other type).
-When the price is 0 (a member discount of 100%), there is no payment: the answer is `201 { "payToken": null }` and the course is open for `accessPeriod` from now.
+Promotions (P3.2-06, proposed): the same pricing function as for a seat, for one person. Only `early_bird` and `fifty_off` cover an online course, by its code or its category; `buy_one_get_one` and `group` never do, and an online course is never the free one. Library, course page, catalog and order give the same price. An order counts toward `maxUses` like a seat order, also when nothing had to be paid; the student's own open order does not count against them. Discount codes do not apply yet, as for seats.
+An open order without a payment that is running, being checked or paid is replaced when the price, the discount that applies or the access period has changed. The order stores `accessPeriod`, and `CheckoutOrder.accessPeriod` returns it (null for every other type).
+When the price is 0 (for example a member discount of 100%), there is no payment: the answer is `201 { "payToken": null }` and the course is open for `accessPeriod` from now.
 Response: `201 { "payToken" }` for a new order, `200 { "payToken" }` with the same link while an order for this course is open, or while Finance still checks its payment: a student never gets two at once. The student pays on `GET /api/pay/:payToken` and `POST /api/payments` like every other order, with `type: "online_course"`, `courseCode` set, `startsAt` null and no seat. `payBy` is 48 hours after the order (proposed, as D55).
 When the payment is verified the course opens for the `accessPeriod` stored in the order, counted from `paidAt`. While it is open it cannot be bought again, so extending it early (D37) has no endpoint yet. A full refund closes the course (`refunded`); a partial refund does not (proposed, D43). `CheckoutOrder.reference` is `ONL-YYYY-NNNNNN` (proposed).
 Errors: `401`; `403 { "code": "forbidden" }` for staff; `404 { "code": "course_not_found" }`, also for an unpublished course; `409 { "code": "already_owned" }` while a purchase or a grant is open (access through the pass does not count); `409 { "code": "access_revoked" }` after an Admin took the access away.
@@ -1525,11 +1526,12 @@ Errors: as for the lesson, `403 { "code": "no_access" }` for a free preview, `40
 
 Status: draft
 Auth: student
-Response: `200 OnlineQuiz`: `{ code, courseTitle, id, title, moduleNumber, final: boolean, state: "open"|"done", questionCount, passMark, triesPerDay, triesLeft, nextTryAt: string|null, attempt: { id, questions: [{ id, kind: "single"|"multiple", text, options: [{ id, text }] }], answers: { [questionId]: optionId[] } }|null, result: { attemptId, right, questionCount, passMark, passed, submittedAt, review: [{ questionId, text, right: boolean, answer: string[]|null, lookAgain: string|null }]|null }|null, syllabus }`.
+Response: `200 OnlineQuiz`: `{ code, courseTitle, id, title, moduleNumber, final: boolean, state: "open"|"done", questionCount, passMark, triesPerDay, triesLeft, nextTryAt: string|null, minutes: number|null, attempt: { id, questions: [{ id, kind: "single"|"multiple", text, options: [{ id, text }] }], answers: { [questionId]: optionId[] }, secondsLeft: number|null }|null, result: { attemptId, right, questionCount, passMark, passed, submittedAt, timedOut: boolean, review: [{ questionId, text, right: boolean, answer: string[]|null, lookAgain: string|null }]|null }|null, syllabus }`.
 - Trainers write every question, option, right answer and `lookAgain` text in the course editor (P3.0-07j). Nothing generates questions.
 - `triesPerDay` and `triesLeft` are null when the course has no limit; then `nextTryAt` is null too.
 - True or false is a `single` with two options. `passMark` is a number of right answers. `done` means passed.
-- `attempt` is the try in progress, `result` the try that passed, else the last one handed in. `state: "done"` can come with `result: null`. While a try is open, `questionCount` and `passMark` are those of that try.
+- `attempt` is the try in progress, `result` the try that passed, else the last one handed in. `state: "done"` can come with `result: null`. While a try is open, `questionCount`, `passMark` and `minutes` are those of that try.
+- `minutes` is the time limit (`quizMinutes` of the course), null without one. `secondsLeft` is worked out when the API answers and rounded up, so a wrong clock on the student's device does not matter.
 Never included: which options are right, while a try is open.
 Errors: `401`, `403 { "code": "forbidden" }` for staff, `403 { "code": "no_access" }` when `canAccess` refuses (a free preview never opens a quiz), `403 { "code": "quiz_locked" }` for the final quiz until every other step is done, `404 { "code": "course_not_found" }`, `404 { "code": "quiz_not_found" }`, also for the id of a lesson.
 
@@ -1563,7 +1565,12 @@ Rules:
 - When a lesson or quiz becomes done, the API checks the whole course in the same transaction. Once every required step is done it sets `completedAt`, only once, and moves the certificate from `not_ready` to `awaiting_approval` if the course gives one. Without `approveCertificates` the certificate service issues it at once and the status is `issued` (D41). `approval` in `LearningCourse.certificate` says which of the two applies. The status stays `issued` after a revocation; the certificate itself then says `revoked`.
 - A course can be published only when each quiz has a question, `1 <= passMark <= questionCount`, and each question has two or more options with a right one (exactly one for `single`).
 Errors: as for `PUT`.
-Open: timer and order shuffle (P3.4-01, P3.4-02) are not in this draft. Every try has the same questions.
+Time limit (D40, proposed; P3.4-01, P3.4-02):
+- A try stores its limit and its end when it starts. A later rule change never touches it. The page shows the limit before a timed try starts, and never starts one by itself.
+- At the end the API closes the try with the answers saved so far: a missing answer is wrong, `submittedAt` is the end, `timedOut` is true, and it uses a try of that day. It can pass, and then does all that handing in does, also for the final quiz and its certificate, once. The backend needs a job for this: the student may never come back.
+- There is no extra time. `PUT` and `submit` after the end give `409 attempt_closed`, except for the very same answers again, as above.
+- When at the end the final quiz is locked again or the student has no access, the try is void: it does not pass, finishes nothing and uses no try.
+Open: order shuffle (P3.4-01). Every try has the same questions.
 
 ### Course studio: /api/admin/online-courses (P3.0-07i, j, k)
 
@@ -1599,6 +1606,8 @@ Rules:
 - The pass mark is `passPercent` of the questions, rounded up. `approveCertificates` is the opposite of `autoIssue` (D41).
 - Approving publishes the lessons, quizzes and rules at once. A finished lesson, a passed quiz and an issued certificate stay so, also when the order or the rules change; new steps are open work. The API stores that a lesson is done; it does not work it out again from a later rule. A new step can lock the final quiz again: an open try is kept, and handing it in answers `403 quiz_locked` until the new step is done. The free preview stays the same lesson after a reorder.
 - An edit never changes a quiz try that already started, nor its result.
+- `quizMinutes` in `rules` is 10, 20, 30 or null (no limit, the default), for every quiz of the course (proposed, D40). Saved versions without it count as null.
+- `averageQuizPercent` in `StudioCourse` is the mean score of all quiz tries handed in, timed out ones included, null without any. In `CourseResults` each quiz has `attempts` (those tries) and `averagePercent` (their mean score), and the course has `averageDaysToFinish`: from the start of the course (first watched second or first try) to `completedAt`, over the learners who finished, null without any.
 Errors: `400 { "errors": { [field]: key } }`, `403 { "code": "forbidden" }`, `404 { "code": "course_not_found" }`, also for the course of another trainer, `409 { "code": "version_conflict" }` for an old `version`, also in `review`, `409 { "code": "in_review" }` for a change during a review, `409 { "code": "nothing_to_review" }`, `409 { "code": "not_ready" }` while a video is processing or failed, a module is empty or a quiz has no question, `409 { "code": "invalid_status" }` for a review of a draft that is not `in_review`.
 For a file also `400 { "errors": { "file": "fileType"|"fileSize"|"fileLimit" } }`, `404 { "code": "lesson_not_found" }` and `404 { "code": "file_not_found" }`.
 Open: creating a course (its code needs D34), uploading captions (P3.1-03), a description for each lesson in the editor, replacing the video of a lesson (after a failed upload, remove the lesson and add it again), and how the browser uploads the file and reports the end of it.
@@ -1625,7 +1634,7 @@ Open: an `Idempotency-Key` for `extend`, so a repeated request does not add 60 d
 
 ### Changes to GET /api/courses (online courses in the public catalog)
 
-With the LMS on, the list also has the published online courses, with `mode: "online_video"` (P3.1-01) and `{ lessons, durationSeconds }`. `trainer` is `{ id: string|null, name }`. `part`, `durationKind`, `durationLabel`, `startsAt`, `endsAt`, `deadline`, `venue`, `status` and `seatsLeft` are null for them, and `audience` is empty. `GET /api/courses/:code` answers `404` for them. `format` also accepts `online_video`. A date, duration or audience filter leaves them out; `avail=open` keeps them. With `sort=start`, one online course follows every two scheduled courses. Prices are as in `CourseItem`, with the member price (D35).
+With the LMS on, the list also has the published online courses, with `mode: "online_video"` (P3.1-01) and `{ lessons, durationSeconds }`. `trainer` is `{ id: string|null, name }`. `part`, `durationKind`, `durationLabel`, `startsAt`, `endsAt`, `deadline`, `venue`, `status` and `seatsLeft` are null for them, and `audience` is empty. `GET /api/courses/:code` answers `404` for them. `format` also accepts `online_video`. A date, duration or audience filter leaves them out; `avail=open` keeps them. With `sort=start`, one online course follows every two scheduled courses. Prices are as in `CourseItem`, with the member price (D35) and the promotion that applies (P3.2-06).
 
 ---
 

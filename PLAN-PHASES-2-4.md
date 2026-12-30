@@ -402,7 +402,7 @@ PDF WBS P3.1.
 - [ ] **P3.1-05 Materials** (BE). Attach slides and files to a lesson or course in private storage; downloads use signed URLs and an entitlement check.
 - [ ] **P3.1-06 Publish rules** (BE). A course can publish only with at least one published lesson whose video is ready. Unpublishing never removes existing entitlements. Tests.
 - [ ] **P3.1-07 Course builder UI** (FE). Module and lesson tree, reorder, add lesson, upload with progress and encoding status, attach materials, "preview as student". Built on mocks (2026-12-28), except captions and the real uploads, which need the video host and storage.
-- [ ] **P3.1-08 Online catalog and course page** (FE). Filter by online delivery; syllabus with durations; free-preview lessons; price, access period, buy and pass options.
+- [x] **P3.1-08 Online catalog and course page** (FE). Filter by online delivery; syllabus with durations; free-preview lessons; price, access period, buy and pass options. Built on mocks (checked against the code 2026-12-30).
 - [ ] **P3.1-09 Integration** (BOTH). Upload a sample, play it through a signed token in three browsers and one phone, confirm the token expires.
 
 ## P3.2 Single-course and monthly-pass entitlements (Weeks 3 to 5)
@@ -414,9 +414,9 @@ PDF WBS P3.2. This is the core of Phase 3. Everything that serves protected cont
 - [ ] **P3.2-03 Monthly pass plan** (BE). A second plan type with its own price (D38). Access is computed from the active subscription and `passEligible`, not copied into entitlements, so new courses appear automatically and a cancelled pass loses access immediately at period end.
 - [ ] **P3.2-04 Pass lifecycle** (BE). Reuse the membership state machine (P2.2-02): renewal, grace, expiry. Progress is kept after expiry and access resumes on renewal.
 - [ ] **P3.2-05 Access test matrix** (BE). Cases: no purchase, purchased and active, purchased and expired, pass active, pass expired, pass cancelled within period, pass-eligible versus not, admin grant, refunded. Done when: every case passes and the advisor has reviewed it.
-- [ ] **P3.2-06 Online pricing and promotions** (BOTH). Extend the pricing engine to online courses per D35; add rows to the P2.4-09 matrix.
-- [ ] **P3.2-07 Purchase UI** (FE). "Buy this course" versus "Join the pass"; reuse checkout; success goes to "Start learning".
-- [ ] **P3.2-08 My learning** (FE). Courses the student can open with progress, expiry badges ("expires in 5 days"), pass status; locked courses show why.
+- [ ] **P3.2-06 Online pricing and promotions** (BOTH). Extend the pricing engine to online courses per D35; add rows to the P2.4-09 matrix. Checked 2026-12-30: the member price and the Administrator's price form work on mocks; early bird and 50% off promotions now lower online course prices too, with rows in the price matrix. Still open: discount codes at checkout for online courses, and the backend.
+- [x] **P3.2-07 Purchase UI** (FE). "Buy this course" versus "Join the pass"; reuse checkout; success goes to "Start learning". Built on mocks (checked against the code 2026-12-30).
+- [x] **P3.2-08 My learning** (FE). Courses the student can open with progress, expiry badges ("expires in 5 days"), pass status; locked courses show why. Built on mocks (2026-12-30); the badge shows for the last 7 days.
 - [ ] **P3.2-09 Admin entitlements** (BOTH). Search a student, see all access, grant or revoke with a reason (audited), extend. Frontend done on mocks (2026-12-28); the backend part is open.
 - [ ] **P3.2-10 Expiry reminders** (BE). Email 7 days and 1 day before a course or pass expires.
 
@@ -424,13 +424,13 @@ PDF WBS P3.2. This is the core of Phase 3. Everything that serves protected cont
 
 PDF WBS P3.3.
 
-- [ ] **P3.3-01 Player layout** (FE). Video area, lesson sidebar grouped by module, previous and next, mobile layout, speed control, keyboard access.
+- [x] **P3.3-01 Player layout** (FE). Video area, lesson sidebar grouped by module, previous and next, mobile layout, speed control, keyboard access. Built on mocks (checked against the code 2026-12-30). New layout the same day, at the user's request: lesson list on the left, files on the right, "Go to next item"; the list opens the previous lesson.
 - [ ] **P3.3-02 Player integration** (FE). Embed the provider player with the signed token; refresh the token before it expires; clear states for expired access, video not ready, network error.
 - [ ] **P3.3-03 Progress API** (BE). Save position every 10 to 15 seconds and on pause; completed at the D41 threshold; idempotent; latest device wins.
-- [ ] **P3.3-04 Resume** (FE). "Continue lesson 4 at 3:12"; course progress bar; completed ticks.
+- [x] **P3.3-04 Resume** (FE). "Continue lesson 4 at 3:12"; course progress bar; completed ticks. Built on mocks (checked against the code 2026-12-30).
 - [x] **P3.3-05 Materials panel** (FE; built on mocks 2026-12-28). List and download per lesson; view PDFs in the page.
 - [ ] **P3.3-06 Basic protection** (BOTH). Short token lifetime, optional watermark with the student ID, flag accounts used from many places at once for Admin review (D39).
-- [ ] **P3.3-07 Access-denied pages** (FE). Expired shows "Renew"; not purchased shows "Buy" or "Join the pass"; no information about lesson content leaks.
+- [x] **P3.3-07 Access-denied pages** (FE). Expired shows "Renew"; not purchased shows "Buy" or "Join the pass"; no information about lesson content leaks. Built on mocks (checked against the code 2026-12-30).
 - [ ] **P3.3-08 Low bandwidth and phones** (FE). Automatic quality, usable on mobile data, tested on a mid-range Android phone.
 - [ ] **P3.3-09 Integration tests** (BOTH). Resume across two devices; progress correct after seeking; access that expires mid-session stops at the next token refresh.
 
@@ -440,24 +440,24 @@ PDF WBS P3.4. Depends: D40, D41.
 
 - [ ] **P3.4-01 Quiz model** (BE). Quiz on a lesson, module or course end; questions (single choice, multiple choice, true or false); options with correct flags that are never sent before submit; explanation, points, pass mark, attempt limit, timer, shuffle.
 - [ ] **P3.4-02 Attempt API** (BE). Start an attempt (server-side timer), save answers, submit, grade on the server, return feedback per D40. Done when: submitting after the timer, reading answers through the API and replaying an old attempt all fail.
-- [ ] **P3.4-03 Quiz builder** (FE). Question editor and preview for Admin, Coordinator and Trainer. Trainers write every question themselves: no "generate quiz" feature (user, 2026-12-25).
-- [ ] **P3.4-04 Quiz player** (FE). Question navigation, timer, autosave, submit confirmation, results page, retry.
+- [x] **P3.4-03 Quiz builder** (FE). Question editor and preview for Admin, Coordinator and Trainer. Trainers write every question themselves: no "generate quiz" feature (user, 2026-12-25). Built on mocks (checked against the code 2026-12-30).
+- [x] **P3.4-04 Quiz player** (FE). Question navigation, timer, autosave, submit confirmation, results page, retry. Built on mocks (2026-12-30), with a time limit per course (off by default) and a button for each question.
 - [ ] **P3.4-05 Completion criteria** (BE). Per course: required lessons at the watched threshold and required quizzes passed (D41). Compute completion; a completed course stays completed once a certificate is issued, even if lessons are added later.
-- [ ] **P3.4-06 Completion UI** (FE). Progress toward completion and a checklist of what is missing.
+- [x] **P3.4-06 Completion UI** (FE). Progress toward completion and a checklist of what is missing. Built on mocks (checked against the code 2026-12-30).
 - [ ] **P3.4-07 Certificate trigger** (BOTH). On completion create an eligible record; auto-issue or send to the Admin approval queue per D41, using the Phase 2 certificate service. Done when: finishing a seeded course produces a certificate whose QR verifies. Frontend done on mocks (2026-12-28); the backend part is open.
 - [ ] **P3.4-08 Online certificate template** (BE + BIZ). Adapt the Phase 2 template: completion date, "online course", no venue. Academic Team approves. Template proposed on mocks (2026-12-28), on the page and as a sample PDF; the real PDF (backend), the signer (D27) and the approval are open.
-- [ ] **P3.4-09 Quiz statistics** (BOTH). Attempts, average score, hardest questions per quiz (feeds P3.5-03).
+- [ ] **P3.4-09 Quiz statistics** (BOTH). Attempts, average score, hardest questions per quiz (feeds P3.5-03). Frontend done on mocks (2026-12-30), with attempts and average score. Still open: the backend.
 
 ## P3.5 Trainer publishing, analytics and UAT (Weeks 6 to 10)
 
 PDF WBS P3.5. Depends: D42.
 
-- [ ] **P3.5-01 Publishing workflow** (BOTH). Trainer edits drafts of own courses and submits; reviewer approves or returns with comments; publish is Admin or Coordinator only; audited.
-- [ ] **P3.5-02 Trainer dashboard** (FE). Own online courses: status, learners, completion rate, average quiz score.
-- [ ] **P3.5-03 Course analytics** (BOTH). Per course: active learners, lessons completed, where learners stop (drop-off by lesson), quiz pass rate, average time to complete. Use the `dataviz` skill.
-- [ ] **P3.5-04 Student progress view** (BOTH). Admin, Coordinator and the course's trainer see one student's progress in a course.
+- [ ] **P3.5-01 Publishing workflow** (BOTH). Trainer edits drafts of own courses and submits; reviewer approves or returns with comments; publish is Admin or Coordinator only; audited. Checked 2026-12-30: frontend done on mocks; unpublishing a course is missing.
+- [x] **P3.5-02 Trainer dashboard** (FE). Own online courses: status, learners, completion rate, average quiz score. Built on mocks (2026-12-30).
+- [ ] **P3.5-03 Course analytics** (BOTH). Per course: active learners, lessons completed, where learners stop (drop-off by lesson), quiz pass rate, average time to complete. Use the `dataviz` skill. Frontend done on mocks (2026-12-30), with the average time to finish. Still open: the backend.
+- [ ] **P3.5-04 Student progress view** (BOTH). Admin, Coordinator and the course's trainer see one student's progress in a course. Checked 2026-12-30: not built.
 - [ ] **P3.5-05 Usage and cost monitor** (BE). Minutes streamed and storage used against the plan limit; alert at 70% and 90% (PDF risk mitigation).
-- [ ] **P3.5-06 Phase 3 reports** (BOTH). Learning engagement (active learners, lessons completed, assessment pass rates, PDF section 16) and online revenue split between single-course and pass.
+- [ ] **P3.5-06 Phase 3 reports** (BOTH). Learning engagement (active learners, lessons completed, assessment pass rates, PDF section 16) and online revenue split between single-course and pass. Checked 2026-12-30: not built.
 - [ ] **P3.5-07 E2E tests** (BOTH). Buy, watch, resume, quiz, certificate, verify. Pass: subscribe, access eligible only, cancel, access ends. Expired access. Guessed URLs denied. Frontend part on mocks 2026-12-28 (`e2e/online-journey.spec.ts`); cancelling a pass and the real backend are open.
 - [ ] **P3.5-08 Security review** (BOTH). Entitlement bypass tests: direct API calls, old signed URLs, other students' lessons and materials. Run `claude-security`; advisor reviews. Bypass tests against the mock API 2026-12-28 (`online-access.test.ts`); the scan, signed URLs and the backend are open.
 - [ ] **P3.5-09 Performance and mobile check** (FE). Lighthouse on the player and course pages; low-bandwidth test; cost projection check. Accessibility and phone width checked 2026-12-28; Lighthouse, low bandwidth and cost need the video host.

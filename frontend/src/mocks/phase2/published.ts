@@ -44,8 +44,13 @@ export const defaultRules: Published["rules"] = {
   watchedPercent: 90,
   passPercent: 80,
   triesPerDay: 3,
+  quizMinutes: null,
   approveCertificates: true,
 };
+
+/** The rules of a course nobody changed. The AI course times its quizzes, to show the timer. */
+export const rulesOf = (code: string): Published["rules"] =>
+  code === "AI2601-201" ? { ...defaultRules, quizMinutes: 20 } : defaultRules;
 
 const firstWatchRules: Published["watchRules"] = [
   { from: 0, percent: defaultRules.watchedPercent },
@@ -94,7 +99,7 @@ function liveCourse(course: CatalogCourse, version: Published | undefined): Live
   if (!version)
     return {
       ...course,
-      rules: defaultRules,
+      rules: rulesOf(course.code),
       watchRules: firstWatchRules,
       quizzes: Object.fromEntries(
         steps.filter((s) => s.kind === "quiz").map((s) => [s.id, questionsOf(s)]),
@@ -106,7 +111,8 @@ function liveCourse(course: CatalogCourse, version: Published | undefined): Live
   const { modules, quizzes, rules, watchRules } = version;
   return {
     ...course,
-    rules,
+    // A version approved before quizzes could be timed has no such rule.
+    rules: { ...rules, quizMinutes: rules.quizMinutes ?? null },
     watchRules,
     quizzes,
     missingCaptions: Object.fromEntries(

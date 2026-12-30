@@ -11,6 +11,8 @@ export type StudioCourse = Pick<LearningCourse, "code" | "title" | "category"> &
   state: StudioState;
   learners: number;
   finished: number;
+  /** Mean score of every quiz try that was handed in. Null when there is none. */
+  averageQuizPercent: number | null;
   /** What the trainer said about the change. Set while in review. */
   submitted: { at: string; by: string; note: string } | null;
   /** Why the last change was sent back. Null once it is sent again. */
@@ -55,6 +57,8 @@ export type CourseRules = {
   passPercent: 60 | 70 | 80;
   /** Null is no limit. */
   triesPerDay: 1 | 3 | null;
+  /** Time for each quiz try. Null is no limit. */
+  quizMinutes: 10 | 20 | 30 | null;
   approveCertificates: boolean;
 };
 /** One difference between the version learners see and the draft in review. */
@@ -109,6 +113,8 @@ export type CourseResults = Pick<StudioCourse, "code" | "title" | "learners" | "
   lessonsFinished: number;
   /** Of the learners who took a quiz. Null when nobody did. */
   quizPassPercent: number | null;
+  /** From the first activity to the end of the course. Null when nobody finished. */
+  averageDaysToFinish: number | null;
   modules: {
     title: string;
     steps: (Pick<DraftStep, "id" | "kind" | "title" | "durationSeconds"> & { finished: number })[];
@@ -119,6 +125,10 @@ export type CourseResults = Pick<StudioCourse, "code" | "title" | "learners" | "
     id: string;
     title: string;
     took: number;
+    /** Tries handed in, also when the time ran out. */
+    attempts: number;
+    /** Mean score of those tries. Null when there is none. */
+    averagePercent: number | null;
     passedFirstTry: number;
     passed: number;
     mostMissed: string | null;

@@ -1,4 +1,5 @@
 import type { Promotion, PromotionState } from "@/features/admin/promotions/api";
+import { coversOnline } from "@/features/admin/promotions/schema";
 import type { Quote, QuoteDiscount } from "@/lib/api/phase2";
 
 // Mock of the server's one pricing function. Integer US cents throughout.
@@ -173,4 +174,30 @@ export function priceQuote({
       priceCents: c.priceCents,
     })),
   };
+}
+
+/**
+ * An online course: one person, and only the types that may cover it. Filtered first, so that no
+ * free course or group price can come into the quote.
+ */
+export function priceOnline({
+  course,
+  promotions,
+  ...rest
+}: {
+  course: Omit<PricedCourse, "startsAt">;
+  asMember: boolean;
+  memberPercent: number;
+  stacking: boolean;
+  at: string;
+  promotions: PriceablePromotion[];
+}): Quote {
+  const quote = priceQuote({
+    ...rest,
+    course: { ...course, startsAt: "" },
+    attendeeCount: 1,
+    catalog: [],
+    promotions: promotions.filter((p) => coversOnline(p.type)),
+  }) as Quote; // "quote_required" starts at 20 attendees.
+  return { ...quote, kind: "online_course" };
 }

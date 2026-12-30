@@ -18,7 +18,8 @@ async function openQuiz(code: string, id: string) {
   try {
     const quiz = await getQuiz({ code, id });
     // Nothing to show yet, so the first try starts. A try only counts when it is handed in.
-    if (quiz.state === "done" || quiz.attempt || quiz.result) return quiz;
+    // Never a timed one: its clock would run before the student has read that there is one.
+    if (quiz.state === "done" || quiz.attempt || quiz.result || quiz.minutes !== null) return quiz;
     return await startQuiz(quiz);
   } catch (e) {
     if (hasCode(e, "quiz_locked")) return null;

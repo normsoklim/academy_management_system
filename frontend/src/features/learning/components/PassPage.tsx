@@ -241,9 +241,13 @@ function Comparison({ facts, plan }: { facts: Facts; plan: PublicPlan | null }) 
       key: "course",
       name: t("course.name"),
       get: t("course.get"),
-      pay: t(cheapest.yourPriceCents < cheapest.priceCents ? "course.payMember" : "course.pay", {
-        price: price(cheapest.yourPriceCents),
-      }),
+      pay: t(
+        cheapest.yourPriceCents < cheapest.priceCents &&
+          cheapest.yourPriceCents !== cheapest.promotion?.priceCents
+          ? "course.payMember"
+          : "course.pay",
+        { price: price(cheapest.yourPriceCents) },
+      ),
       watch: period
         ? t(`course.watch.${period.unit}`, { count: period.count })
         : t("course.watch.varies"),

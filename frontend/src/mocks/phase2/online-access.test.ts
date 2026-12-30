@@ -178,7 +178,10 @@ it.each(lose)(
     await end(bought);
 
     await refused("empty", 403, "no_access", attempt, lesson, quiz);
-    expect(await triesStore("empty@example.com").read()).toEqual(tries);
+    // A timed try ran out meanwhile, while the course was still open: closed, with its answers kept.
+    const kept = (all: typeof tries) =>
+      Object.values(all).flatMap((list) => list.map((a) => [a.id, a.answers]));
+    expect(kept(await triesStore("empty@example.com").read())).toEqual(kept(tries));
     expect(await as<OnlineLesson>("empty", "GET", first)).toMatchObject({
       status: 200,
       body: { state: "free", files: [] },

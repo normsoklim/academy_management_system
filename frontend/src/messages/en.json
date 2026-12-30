@@ -3626,7 +3626,8 @@
           "free_course_not_eligible": "The free course is not eligible",
           "limit_reached": "Use limit reached",
           "outside_period": "Outside the promotion dates"
-        }
+        },
+        "onlineOnePerson": "An online course is bought for one person."
       },
       "form": {
         "newTitle": "New promotion",
@@ -3663,7 +3664,9 @@
         "fix": "Check the fields marked below.",
         "typeLocked": "The type of a saved promotion cannot change.",
         "generic": "The promotion could not be saved. Try again.",
-        "notPublished": "{course} (not published)"
+        "notPublished": "{course} (not published)",
+        "onlineCourse": "Online course",
+        "onlineHint": "Online courses can only get early bird and 50% off. A category includes its online courses."
       },
       "errors": {
         "typeInvalid": "Pick a type.",
@@ -4308,7 +4311,9 @@
         "status": "Status",
         "learners": "Learners",
         "finished": "Finished",
-        "open": "Open"
+        "open": "Open",
+        "completion": "Completion rate",
+        "averageQuiz": "Average quiz score"
       },
       "state": {
         "live": "Live",
@@ -4358,7 +4363,8 @@
           "approvalOff": "Certificates will be issued without approval by the Academic Team.",
           "approvalOn": "The Academic Team will approve each certificate before it is issued.",
           "fileAdded": "File added to “{lesson}”: {title}",
-          "fileRemoved": "File removed from “{lesson}”: {title}"
+          "fileRemoved": "File removed from “{lesson}”: {title}",
+          "quizMinutes": "Time for each quiz, in minutes: {to}. It was {from}."
         }
       },
       "dialog": {
@@ -4404,7 +4410,11 @@
         "ofLearners": "of {count, plural, one {# learner} other {# learners}}",
         "lessons": "Lessons finished",
         "quizPass": "Passed a quiz they took",
-        "finished": "Finished the course"
+        "finished": "Finished the course",
+        "completion": "{percent} of learners",
+        "averageDays": "Average time to finish",
+        "days": "{count, plural, one {# day} other {# days}}",
+        "averageDaysHint": "From the first lesson to the last quiz"
       },
       "stepsTitle": "Learners who finished each step",
       "drop": {
@@ -4433,7 +4443,9 @@
         "took": "Took it",
         "firstTry": "Passed first try",
         "passed": "Passed",
-        "mostMissed": "Most missed question"
+        "mostMissed": "Most missed question",
+        "attempts": "Tries",
+        "average": "Average score"
       }
     },
     "courseAccess": {
@@ -4626,7 +4638,10 @@
         "sentence": "At {percent}%, learners need {need} of {total} in a module quiz and {finalNeed} of {finalTotal} in the final quiz.",
         "listIntro": "At {percent}%, learners need:",
         "listItem": "{title}: {need} of {total}",
-        "approve": "Academic Team approves each certificate before it is issued"
+        "approve": "Academic Team approves each certificate before it is issued",
+        "minutes": "Time for each quiz",
+        "minutesOption": "{count} minutes",
+        "minutesHint": "When time is up, the quiz is handed in with the answers given so far."
       },
       "sale": {
         "title": "Who can watch?",
@@ -5092,7 +5107,8 @@
         "refunded": "Your payment was refunded"
       },
       "emptyPassTitle": "You have not started a course yet",
-      "emptyPassText": "Your learning pass is active. Choose a course in the library to begin."
+      "emptyPassText": "Your learning pass is active. Choose a course in the library to begin.",
+      "endsIn": "{days, plural, =0 {Expires today} one {Expires tomorrow} other {Expires in # days}}"
     },
     "page": {
       "errorTitle": "We could not load this page",
@@ -5174,7 +5190,9 @@
       "notInPassText": "The pass opens {categories}. This course is sold on its own.",
       "orPass": "Or open it with the learning pass",
       "orPassText": "{price} a month opens {count, plural, one {# course} other {# courses}}, and this is one of them.",
-      "howPass": "How the pass works"
+      "howPass": "How the pass works",
+      "promotionUntil": "{name}, until {date}",
+      "was": "Was {price}"
     },
     "pass": {
       "title": "Learning pass",
@@ -5266,12 +5284,8 @@
       "saver": "Data saver",
       "saverText": "Uses less mobile data. The picture is less sharp.",
       "partOf": "Part of the module {title}.",
-      "rule": "Counts as done after {required} of video. {left} to go.",
       "done": "Lesson done",
-      "next": "Next lesson",
-      "takeQuiz": "Take the module quiz",
-      "takeFinal": "Take the final quiz",
-      "previous": "Previous lesson",
+      "next": "Go to next item",
       "free": "This is a free lesson. Your progress is not saved.",
       "unsaved": "Your progress is not saved yet. We'll keep trying.",
       "sections": "Lesson sections",
@@ -5301,7 +5315,11 @@
       "viewLoading": "Opening the file…",
       "viewFailed": "We could not open the file. Try again.",
       "downloadPdf": "Download PDF",
-      "closeView": "Close"
+      "closeView": "Close",
+      "quiz": "Quiz",
+      "showLessons": "Show lessons",
+      "hideLessons": "Hide lessons",
+      "filesCount": "{count, plural, =0 {Files} other {Files (#)}}"
     },
     "quiz": {
       "title": "Quiz",
@@ -5346,7 +5364,21 @@
       "lookAgain": "Look again at: {topic}",
       "scoreOnly": "The final quiz shows only your score until you pass.",
       "confirmNoLimit": "You cannot change them after this.",
-      "failedNoLimit": "You need {mark} to pass. You can try again now."
+      "failedNoLimit": "You need {mark} to pass. You can try again now.",
+      "timeLeft": "Time left: {time}",
+      "minutesLeft": "{minutes, plural, one {Less than # minute left} other {Less than # minutes left}}",
+      "secondsLeft": "{seconds, plural, one {Less than # second left} other {Less than # seconds left}}",
+      "timeUpSending": "Time is up. Getting your result…",
+      "timeUpFailed": "Time is up, but we could not load your result. Your saved answers are counted.",
+      "loadResult": "Show my result",
+      "timedOut": "Time ran out, so this try was handed in with the answers saved by then.",
+      "introTitle": "This quiz has a time limit",
+      "introText": "You have {minutes} minutes for {count, plural, one {# question} other {# questions}}. You need {mark} right to pass.",
+      "introRule": "The clock starts when you press Start and keeps running if you leave the page. When time is up, the answers you have given are handed in.",
+      "startTimed": "Start the quiz",
+      "questions": "Questions",
+      "goTo": "Question {n}, {state, select, answered {answered} other {not answered}}",
+      "unanswered": "{count, plural, one {Still to answer: question {list}.} other {Still to answer: questions {list}.}}"
     },
     "certificates": {
       "title": "Certificates",

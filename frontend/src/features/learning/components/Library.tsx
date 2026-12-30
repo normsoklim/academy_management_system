@@ -155,6 +155,7 @@ function Empty({ title, text, children }: { title: string; text: string; childre
 function CourseCard({ course, passSold }: { course: LibraryCourse; passSold: boolean }) {
   const t = useTranslations("Learn.library");
   const tLocked = useTranslations("Learn.home.locked");
+  const tCourse = useTranslations("Learn.course");
   const { access, locked, next, modules } = course;
   const open = access.length > 0;
   const bought = access.some((a) => a.source !== "pass");
@@ -214,6 +215,11 @@ function CourseCard({ course, passSold }: { course: LibraryCourse; passSold: boo
                 >
                   {open ? t(bought ? "yours" : "inPass") : price(course.yourPriceCents)}
                 </strong>
+                {!open && course.yourPriceCents < course.priceCents ? (
+                  <s className="ml-2 text-[14px] text-lms-muted">
+                    {tCourse("was", { price: price(course.priceCents) })}
+                  </s>
+                ) : null}
                 <br />
               </>
             )}

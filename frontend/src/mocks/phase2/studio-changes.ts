@@ -88,13 +88,11 @@ export function changesBetween(live: Version, draft: Version): CourseChange[] {
     if (!same(shared(was, now), shared(now, was))) changes.push({ kind: "question_order", quiz });
   }
 
-  for (const rule of Object.keys(live.rules) as (keyof CourseRules)[])
-    if (live.rules[rule] !== draft.rules[rule])
-      changes.push({
-        kind: "rule",
-        rule,
-        from: live.rules[rule],
-        to: draft.rules[rule],
-      } as CourseChange);
+  // Both sides: a version saved before a rule existed lacks its key, which means no limit.
+  const rules = new Set(Object.keys({ ...live.rules, ...draft.rules }) as (keyof CourseRules)[]);
+  for (const rule of rules) {
+    const [from, to] = [live.rules[rule] ?? null, draft.rules[rule] ?? null];
+    if (from !== to) changes.push({ kind: "rule", rule, from, to } as CourseChange);
+  }
   return changes;
 }

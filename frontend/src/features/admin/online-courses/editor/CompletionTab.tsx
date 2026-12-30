@@ -32,7 +32,7 @@ export function CompletionTab({
   return (
     <section className={cn(ADMIN_PANEL, "max-w-3xl rounded-[20px] p-4 sm:p-7")}>
       <h2 className="text-[22px] font-bold">{t("title")}</h2>
-      <div className="mt-5 grid gap-5 sm:grid-cols-3">
+      <div className="mt-5 grid gap-5 sm:grid-cols-2">
         <FormField id="rule-watched" label={t("watched")}>
           <select
             id="rule-watched"
@@ -81,6 +81,27 @@ export function CompletionTab({
           >
             <option value="1">1</option>
             <option value="3">3</option>
+            <option value="">{t("noLimit")}</option>
+          </select>
+        </FormField>
+        <FormField id="rule-minutes" label={t("minutes")} hint={t("minutesHint")}>
+          <select
+            id="rule-minutes"
+            aria-describedby="rule-minutes-hint"
+            className={select}
+            disabled={readOnly}
+            value={rules.quizMinutes ?? ""}
+            onChange={(e) =>
+              patch({
+                quizMinutes: (Number(e.target.value) || null) as CourseRules["quizMinutes"],
+              })
+            }
+          >
+            {[10, 20, 30].map((n) => (
+              <option key={n} value={n}>
+                {t("minutesOption", { count: n })}
+              </option>
+            ))}
             <option value="">{t("noLimit")}</option>
           </select>
         </FormField>

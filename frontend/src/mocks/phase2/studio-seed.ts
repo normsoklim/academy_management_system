@@ -6,7 +6,7 @@ import type {
 } from "@/features/admin/online-courses/api";
 import { catalog, type CatalogCourse } from "@/features/learning/data";
 
-import { catalogFiles, defaultRules } from "./published";
+import { catalogFiles, rulesOf } from "./published";
 import { questionsOf } from "./quiz-questions";
 
 // What the course studio has on top of the catalog, as in the LMS design.
@@ -27,6 +27,16 @@ export const numbers: Record<string, { learners: number; finished: number }> = {
   "HR2601-201": { learners: 58, finished: 21 },
   "IT2601-201": { learners: 96, finished: 61 },
   "BUS2601-201": { learners: 37, finished: 9 },
+};
+
+/** Sample average days from the first activity to the end of the course. */
+export const daysToFinish: Record<string, number> = {
+  "AI2601-201": 19,
+  "LAW2601-201": 23,
+  "TAX2601-101": 16,
+  "HR2601-201": 21,
+  "IT2601-201": 12,
+  "BUS2601-201": 27,
 };
 
 function seedStep(course: CatalogCourse, step: CatalogCourse["syllabus"][number]["steps"][number]) {
@@ -74,7 +84,7 @@ export const originals: StoredCourse[] = catalog.map((course) => ({
       .filter((s) => s.kind === "quiz")
       .map((s) => [s.id, questionsOf(s)]),
   ),
-  rules: defaultRules,
+  rules: rulesOf(course.code),
 }));
 
 /** The tax course waits for review with the changes its note names. */

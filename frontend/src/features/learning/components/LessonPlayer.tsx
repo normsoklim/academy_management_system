@@ -1,17 +1,22 @@
 "use client";
 
 import {
+  ArrowRightIcon,
   CaptionsIcon,
   CaptionsOffIcon,
+  FilesIcon,
+  ListIcon,
   MaximizeIcon,
   MinimizeIcon,
   PauseIcon,
   PlayIcon,
   RotateCcwIcon,
   RotateCwIcon,
+  XIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -20,7 +25,7 @@ import { fetchFile, saveFile } from "@/lib/api/documents";
 import { cn } from "@/lib/utils";
 
 import { lessonFilePath, type OnlineLesson } from "../api";
-import { clock, FILE_FORMAT_NAMES, fileSize } from "../format";
+import { clock, FILE_FORMAT_NAMES, fileSize, useLength } from "../format";
 import { stepHref } from "../steps";
 import { usePlayback } from "../usePlayback";
 import { TOP_SPEED } from "../watch";
@@ -64,6 +69,10 @@ export function LessonPlayer({
   // shortcut: the sample has one quality, so this choice does nothing until P3.3-02.
   const [quality, setQuality] = useState<Quality>("auto");
   const [tab, setTab] = useState<"lessons" | "files">("lessons");
+  // From lg up, where both have a place beside the video.
+  const [listOpen, setListOpen] = useState(true);
+  const [filesOpen, setFilesOpen] = useState(false);
+  const listButton = useRef<HTMLButtonElement>(null);
   const [changed] = useState(() => shown !== null && shown !== loaded.id);
   const tSite = useTranslations("Metadata");
   const pageTitle = `${loaded.title} | ${tSite("title")}`;
@@ -75,41 +84,60 @@ export function LessonPlayer({
 
   const steps = lesson.syllabus.flatMap((m) => m.steps);
   const moduleTitle = lesson.syllabus[lesson.moduleNumber - 1]!.title;
+  const stepsDone = tHome("steps", {
+    done: steps.filter((s) => s.state === "done").length,
+    total: steps.length,
+  });
   return (
     // The bar at the bottom of a phone must not cover what has the focus.
     <div className="max-[701px]:[&_:is(a,button,input)]:scroll-mb-28">
-      <PlayerBar href="/learn" back={tHeader("myLearning")} title={lesson.courseTitle}>
-        <p className="text-[15px] text-lms-dark-muted max-[701px]:hidden">
-          {tHome("steps", {
-            done: steps.filter((s) => s.state === "done").length,
-            total: steps.length,
-          })}
-        </p>
-      </PlayerBar>
+      {/* From lg up the list has the name of the course, and the header the way back. */}
+      <div className="mb-5 lg:hidden">
+        <PlayerBar href="/learn" back={tHeader("myLearning")} title={lesson.courseTitle}>
+          <p className="text-[15px] text-lms-dark-muted max-[701px]:hidden">{stepsDone}</p>
+        </PlayerBar>
+      </div>
 
-      <div className="mt-5 flex flex-wrap items-start gap-x-8 gap-y-10 max-[701px]:gap-y-0">
-        <div className="min-w-0 flex-[999_1_560px] max-[701px]:basis-full">
-          <Video
-            playback={playback}
-            moduleTitle={moduleTitle}
-            quality={quality}
-            setQuality={setQuality}
-          />
-          <div className="max-[701px]:pt-5">
-            <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-5 min-[701px]:mt-7">
-              <div className="min-w-0 flex-[1_1_420px] max-[701px]:basis-full">
-                <FocusHeading
-                  focus={changed}
-                  className="text-[36px] leading-[1.12] font-bold tracking-[-0.8px] max-[701px]:text-[26px] max-[701px]:tracking-[-0.5px]"
-                >
-                  {lesson.title}
-                </FocusHeading>
-                <p className="mt-3 max-w-[620px] text-base leading-[1.6] text-lms-body">
-                  {lesson.description ?? t("partOf", { title: moduleTitle })}
-                </p>
-              </div>
-              <Progress lesson={lesson} unsaved={problem === "unsaved"} />
-            </div>
+      <div
+        className={cn(
+          "grid items-start gap-x-5 min-[701px]:gap-y-8",
+          listOpen && "lg:grid-cols-[340px_minmax(0,1fr)]",
+        )}
+      >
+        <div
+          className={cn(
+            "min-w-0 min-[701px]:rounded-[22px] min-[701px]:border min-[701px]:border-lms-line min-[701px]:bg-white lg:flex",
+            listOpen && "lg:col-start-2 lg:row-start-1",
+          )}
+        >
+          <div className="min-w-0 flex-1 min-[701px]:p-5">
+            {listOpen ? null : (
+              <Button
+                ref={listButton}
+                variant="outline"
+                className="mb-4 h-11 border-lms-control bg-white max-lg:hidden"
+                onClick={() => setListOpen(true)}
+              >
+                <ListIcon aria-hidden="true" />
+                {t("showLessons")}
+              </Button>
+            )}
+            <Video
+              playback={playback}
+              moduleTitle={moduleTitle}
+              quality={quality}
+              setQuality={setQuality}
+            />
+            <FocusHeading
+              focus={changed}
+              className="mt-6 text-[30px] leading-[1.15] font-bold tracking-[-0.6px] max-[701px]:mt-5 max-[701px]:text-[26px]"
+            >
+              {lesson.title}
+            </FocusHeading>
+            <p className="mt-2.5 max-w-[720px] text-base leading-[1.6] text-lms-body">
+              {lesson.description ?? t("partOf", { title: moduleTitle })}
+            </p>
+            <Progress lesson={lesson} unsaved={problem === "unsaved"} />
 
             <div className="mt-[18px] flex items-center justify-between gap-4 rounded-2xl border border-lms-line bg-white px-4 py-3 min-[701px]:hidden">
               <label htmlFor="data-saver" className="text-base font-semibold">
@@ -147,10 +175,64 @@ export function LessonPlayer({
                 </button>
               ))}
             </div>
-            <Files lesson={lesson} className={cn(tab !== "files" && "max-[701px]:hidden")} />
+          </div>
+          <div className="border-lms-line max-lg:hidden lg:order-last lg:border-l lg:p-2">
+            <button
+              type="button"
+              aria-expanded={filesOpen}
+              aria-controls="files-panel"
+              onClick={() => setFilesOpen(!filesOpen)}
+              className={cn(
+                "flex w-[76px] cursor-pointer flex-col items-center gap-1.5 rounded-xl py-3 text-[13px] font-semibold hover:bg-lms-bg",
+                filesOpen ? "bg-lms-red-tint text-lms-red-deep" : "text-lms-body",
+                FOCUS,
+              )}
+            >
+              <FilesIcon aria-hidden="true" className="size-6" />
+              {t("filesCount", { count: lesson.files.length })}
+            </button>
+          </div>
+          <div
+            id="files-panel"
+            className={cn(
+              "min-[701px]:px-5 min-[701px]:pb-5 lg:w-[290px] lg:shrink-0 lg:border-l lg:border-lms-line lg:pt-5",
+              tab !== "files" && "max-[701px]:hidden",
+              !filesOpen && "lg:hidden",
+            )}
+          >
+            <Files lesson={lesson} className="[&>h2]:mt-0" />
           </div>
         </div>
-        <Lessons lesson={lesson} className={cn(tab !== "lessons" && "max-[701px]:hidden")} />
+        <Lessons
+          lesson={lesson}
+          className={cn(
+            "lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:scroll-pt-32 lg:overflow-y-auto lg:pt-0",
+            tab !== "lessons" && "max-[701px]:hidden",
+            !listOpen && "lg:hidden",
+          )}
+          header={
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-lms-line bg-white pt-6 pb-4 max-lg:hidden">
+              <div className="min-w-0">
+                <h2 className="text-[20px] leading-[1.3] font-bold">{lesson.courseTitle}</h2>
+                <p className="mt-1 text-[14px] text-lms-muted">{stepsDone}</p>
+              </div>
+              <button
+                type="button"
+                aria-label={t("hideLessons")}
+                onClick={() => {
+                  flushSync(() => setListOpen(false));
+                  listButton.current?.focus();
+                }}
+                className={cn(
+                  "-mt-1.5 -mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-lms-bg",
+                  FOCUS,
+                )}
+              >
+                <XIcon aria-hidden="true" className="size-5" />
+              </button>
+            </div>
+          }
+        />
       </div>
 
       <div className="sticky bottom-0 z-20 -mx-5 border-t border-lms-line bg-white px-5 pt-3 pb-5 min-[701px]:hidden">
@@ -371,55 +453,44 @@ export function Video({
   );
 }
 
-/** What counts, and where to go next. */
+/** What was saved, and the way to the next step. */
 function Progress({ lesson, unsaved }: { lesson: OnlineLesson; unsaved: boolean }) {
   const t = useTranslations("Learn.lesson");
   const steps = lesson.syllabus.flatMap((m) => m.steps);
-  const index = steps.findIndex((s) => s.id === lesson.id);
-  const next = steps[index + 1];
-  const previous = steps.slice(0, index).findLast((s) => s.kind === "lesson");
-  const canOpen = (step: typeof next) => step?.state === "open" || step?.state === "done";
-  const done = lesson.state === "done";
-  const nextText =
-    next?.kind !== "quiz" ? t("next") : t(index + 2 === steps.length ? "takeFinal" : "takeQuiz");
+  const next = steps[steps.findIndex((s) => s.id === lesson.id) + 1];
   return (
-    <div className="max-w-[270px] text-[15px] leading-normal text-lms-muted">
-      {next && canOpen(next) && done ? (
-        <Button asChild className={cn(RED, "mb-2 h-12")}>
-          <Link href={stepHref(lesson.code, next)}>{nextText}</Link>
+    <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-[15px] leading-normal text-lms-muted">
+      <div className="min-w-0">
+        <div role="status">
+          {lesson.state === "done" ? (
+            <p className="font-semibold text-lms-green">{t("done")}</p>
+          ) : null}
+          {unsaved ? <p className="font-semibold text-lms-red-deep">{t("unsaved")}</p> : null}
+        </div>
+        {lesson.state === "free" ? (
+          <p>
+            {t("free")}{" "}
+            <Link href={`/learn/courses/${lesson.code}`} className={TEXT_LINK}>
+              {t("toCourse")}
+            </Link>
+          </p>
+        ) : null}
+      </div>
+      {next?.state === "open" || next?.state === "done" ? (
+        <Button
+          asChild
+          className={cn(
+            RED,
+            // On a phone the bar at the bottom has the red button.
+            "h-12 max-[701px]:w-full max-[701px]:border max-[701px]:border-lms-control max-[701px]:bg-white max-[701px]:text-foreground max-[701px]:hover:bg-lms-bg",
+          )}
+        >
+          <Link href={stepHref(lesson.code, next)}>
+            {t("next")}
+            <ArrowRightIcon aria-hidden="true" className="size-5" />
+          </Link>
         </Button>
       ) : null}
-      <div role="status">
-        {done ? <p className="text-[14px] font-semibold text-lms-green">{t("done")}</p> : null}
-        {unsaved ? <p className="font-semibold text-lms-red-deep">{t("unsaved")}</p> : null}
-      </div>
-      {lesson.state === "free" ? (
-        <p>
-          {t("free")}{" "}
-          <Link href={`/learn/courses/${lesson.code}`} className={TEXT_LINK}>
-            {t("toCourse")}
-          </Link>
-        </p>
-      ) : done ? null : (
-        <p>
-          {t("rule", {
-            required: clock(lesson.requiredSeconds),
-            left: clock(Math.max(0, lesson.requiredSeconds - lesson.watchedSeconds)),
-          })}
-        </p>
-      )}
-      <p className="flex flex-wrap gap-x-5">
-        {previous && canOpen(previous) ? (
-          <Link href={stepHref(lesson.code, previous)} className={TEXT_LINK}>
-            {t("previous")}
-          </Link>
-        ) : null}
-        {next && canOpen(next) && !done ? (
-          <Link href={stepHref(lesson.code, next)} className={TEXT_LINK}>
-            {nextText}
-          </Link>
-        ) : null}
-      </p>
     </div>
   );
 }
@@ -505,24 +576,46 @@ export function Files({
 export function Lessons({
   lesson,
   className,
+  header,
   onOpen,
 }: {
   lesson: OnlineLesson;
   className: string;
+  /** Stands above the list from lg up, in place of its title. */
+  header?: ReactNode;
   /** Opens a step in place instead of going to its page. */
   onOpen?: (stepId: string) => void;
 }) {
   const t = useTranslations("Learn.lesson");
   const tCourse = useTranslations("Learn.course");
+  const length = useLength();
+  const list = useRef<HTMLElement>(null);
+  // A long list scrolls on its own: start at this lesson, without moving the page.
+  useEffect(() => {
+    const nav = list.current;
+    const row = nav?.querySelector<HTMLElement>("[aria-current]");
+    if (!nav || !row) return;
+    nav.scrollTop +=
+      row.getBoundingClientRect().top - nav.getBoundingClientRect().top - nav.clientHeight / 2;
+  }, [lesson.id]);
   return (
     <nav
+      ref={list}
       aria-label={t("courseLessons")}
       className={cn(
         "flex-[1_1_330px] max-[701px]:basis-full min-[701px]:rounded-[22px] min-[701px]:border min-[701px]:border-lms-line min-[701px]:bg-white min-[701px]:px-5 min-[701px]:pt-6 min-[701px]:pb-7",
         className,
       )}
     >
-      <h2 className="text-[20px] leading-[1.3] font-bold max-[701px]:sr-only">{t("lessons")}</h2>
+      {header}
+      <h2
+        className={cn(
+          "text-[20px] leading-[1.3] font-bold max-[701px]:sr-only",
+          header !== undefined && "lg:hidden",
+        )}
+      >
+        {t("lessons")}
+      </h2>
       {lesson.syllabus.map(({ title, steps }, i) => {
         const done = steps.filter((s) => s.state === "done").length;
         return (
@@ -539,7 +632,7 @@ export function Lessons({
               {steps.map((step) => {
                 const current = step.id === lesson.id;
                 const row = cn(
-                  "flex min-h-[46px] items-center gap-3 rounded-xl px-2.5 py-1.5 text-[15px] leading-[1.35]",
+                  "flex min-h-[46px] items-center gap-3.5 rounded-xl px-2.5 py-2.5 text-[15px] leading-[1.35]",
                   current && "bg-lms-red-tint font-bold max-[701px]:text-lms-red-deep",
                 );
                 const content = (
@@ -548,13 +641,12 @@ export function Lessons({
                     <span className="min-w-0 flex-1">
                       {step.title}
                       <span className="sr-only">, {t(`state.${step.state}`)}</span>
-                    </span>
-                    <span className="text-[13px] font-normal whitespace-nowrap text-lms-muted">
-                      {step.state === "locked"
-                        ? tCourse("locked")
-                        : step.questions === null
-                          ? clock(step.durationSeconds)
-                          : tCourse("questions", { count: step.questions })}
+                      <span className="mt-0.5 block text-[13px] font-normal text-lms-muted">
+                        {step.questions === null
+                          ? `${t("video")} · ${length(step.durationSeconds)}`
+                          : `${t("quiz")} · ${tCourse("questions", { count: step.questions })}`}
+                        {step.state === "locked" ? ` · ${tCourse("locked")}` : null}
+                      </span>
                     </span>
                   </>
                 );
@@ -606,11 +698,18 @@ function StepIcon({ done, current }: { done: boolean; current: boolean }) {
       strokeLinejoin="round"
       className={cn(
         "size-5 shrink-0",
-        done ? "stroke-lms-green" : current ? "stroke-lms-red-deep" : "stroke-[#a8a29a]",
+        done
+          ? "fill-lms-green stroke-lms-green"
+          : current
+            ? "stroke-lms-red-deep"
+            : "stroke-[#a8a29a]",
       )}
     >
       <circle cx="12" cy="12" r="9.5" />
-      <path d={done ? "M8 12.5l2.8 2.8L16.2 9.5" : current ? "M10.5 8.5v7l5-3.5z" : ""} />
+      <path
+        d={done ? "M8 12.5l2.8 2.8L16.2 9.5" : current ? "M10.5 8.5v7l5-3.5z" : ""}
+        className={cn(done && "stroke-white")}
+      />
     </svg>
   );
 }

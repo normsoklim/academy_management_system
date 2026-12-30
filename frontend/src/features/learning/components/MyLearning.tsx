@@ -14,6 +14,7 @@ import {
   type LearningStep,
   type MyLearning as Learning,
 } from "../api";
+import { courseEndsInDays, endsInDays, passEnd } from "../expiry";
 import { clock, useShortDate } from "../format";
 import { countSteps, isStarted, stepHref } from "../steps";
 import { Chip } from "./Chip";
@@ -56,7 +57,7 @@ function Content({ courses, pass }: Learning) {
       <Title>{t(current ? "title" : "titleDone")}</Title>
       {current?.next ? <Continue course={current} next={current.next} /> : null}
       <div className="mt-12 flex flex-wrap items-start gap-8">
-        <Courses courses={courses} />
+        <Courses courses={courses} pass={pass} />
         <aside className="flex flex-[1_1_340px] flex-col gap-5">
           {current ? <CertificateGoal course={current} /> : null}
           <Access courses={courses} pass={pass} />
@@ -168,7 +169,7 @@ function Continue({ course, next }: { course: LearningCourse; next: LearningStep
   );
 }
 
-function Courses({ courses }: { courses: LearningCourse[] }) {
+function Courses({ courses, pass }: Learning) {
   const t = useTranslations("Learn.home");
   const show = useSearchParams().get("show");
   const filter = FILTERS.find((f) => f === show) ?? "all";
@@ -202,7 +203,7 @@ function Courses({ courses }: { courses: LearningCourse[] }) {
         <ul className="mt-[18px] flex flex-col gap-3.5">
           {shown.map((course) => (
             <li key={course.code}>
-              <CourseRow course={course} />
+              <CourseRow course={course} pass={pass} />
             </li>
           ))}
         </ul>
@@ -211,11 +212,12 @@ function Courses({ courses }: { courses: LearningCourse[] }) {
   );
 }
 
-function CourseRow({ course }: { course: LearningCourse }) {
+function CourseRow({ course, pass }: { course: LearningCourse; pass: LearningPass | null }) {
   const t = useTranslations("Learn.home");
   const date = useShortDate();
   const { completedAt, next, access, locked, category } = course;
   const steps = t("steps", countSteps(course.modules));
+  const endsIn = courseEndsInDays(course, pass);
   // A certificate stays the student's when the access ends.
   const [href, action] = next
     ? [stepHref(course.code, next), t(isStarted(course) ? "resume" : "start")]
@@ -244,7 +246,10 @@ function CourseRow({ course }: { course: LearningCourse }) {
         {category}
       </span>
       <div className="min-w-0 flex-[1_1_320px]">
-        <h3 className="text-[18px] font-bold tracking-normal">{course.title}</h3>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h3 className="text-[18px] font-bold tracking-normal">{course.title}</h3>
+          {endsIn !== null ? <EndsSoon days={endsIn} /> : null}
+        </div>
         <p className="mt-1 text-[14px] text-lms-muted">
           {completedAt
             ? t("completedOn", { date: date(completedAt) })
@@ -274,6 +279,15 @@ function CourseRow({ course }: { course: LearningCourse }) {
         </Button>
       ) : null}
     </article>
+  );
+}
+
+function EndsSoon({ days }: { days: number }) {
+  const t = useTranslations("Learn.home");
+  return (
+    <span className="rounded-full bg-lms-red-tint px-2.5 py-0.5 text-[13px] font-bold text-lms-red-deep">
+      {t("endsIn", { days })}
+    </span>
   );
 }
 
@@ -320,26 +334,28 @@ function Access({ courses, pass }: { courses: LearningCourse[]; pass: LearningPa
           expiresAt ? t("boughtUntil", { title, date: date(expiresAt) }) : title,
         ),
     );
+  const passEndsIn = pass ? endsInDays(passEnd(pass)) : null;
   const blocks = [
     ...(pass
       ? [
           {
             title: t("access.pass"),
+            endsIn: passEndsIn,
             lines: [
               `${t("included", { count: pass.courseCount })} ${t(`pass.${pass.status}`, {
-                date: date((pass.status === "grace" && pass.graceUntil) || pass.currentPeriodEnd),
+                date: date(passEnd(pass)),
               })}`,
             ],
           },
         ]
       : []),
-    { title: t("boughtAlone"), lines: single("purchase") },
-    { title: t("access.grant"), lines: single("grant") },
+    { title: t("boughtAlone"), lines: single("purchase"), endsIn: null },
+    { title: t("access.grant"), lines: single("grant"), endsIn: null },
   ].filter((block) => block.lines.length > 0);
   return (
     <section className={cn(CARD, "p-6")}>
       <h2 className="text-[20px] font-bold tracking-normal">{t("yourAccess")}</h2>
-      {blocks.map(({ title, lines }, i) => (
+      {blocks.map(({ title, lines, endsIn }, i) => (
         <div
           key={title}
           className={cn(
@@ -347,7 +363,10 @@ function Access({ courses, pass }: { courses: LearningCourse[]; pass: LearningPa
             i ? "mt-3.5 border-t border-lms-line pt-3.5" : "mt-4",
           )}
         >
-          <h3 className="font-bold tracking-normal">{title}</h3>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h3 className="font-bold tracking-normal">{title}</h3>
+            {endsIn !== null ? <EndsSoon days={endsIn} /> : null}
+          </div>
           {lines.map((line) => (
             <p key={line} className="text-lms-muted">
               {line}

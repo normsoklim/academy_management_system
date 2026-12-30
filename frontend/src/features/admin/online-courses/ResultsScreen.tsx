@@ -97,7 +97,8 @@ function Figures({ results }: { results: CourseResults }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      {/* Five cards: the last row is filled at every width, 2+2+1 and 3+2. */}
+      <div className="grid grid-cols-2 gap-3 max-md:[&>*:last-child]:col-span-2 sm:gap-4 md:max-xl:grid-cols-6 md:max-xl:[&>*]:col-span-2 md:max-xl:[&>*:nth-child(n+4)]:col-span-3 xl:grid-cols-5">
         <AdminStatCard
           label={t("stats.active")}
           value={results.activeLast30Days}
@@ -108,7 +109,20 @@ function Figures({ results }: { results: CourseResults }) {
           label={t("stats.quizPass")}
           value={results.quizPassPercent === null ? DASH : `${results.quizPassPercent}%`}
         />
-        <AdminStatCard label={t("stats.finished")} value={results.finished} />
+        <AdminStatCard
+          label={t("stats.finished")}
+          value={results.finished}
+          hint={t("stats.completion", { percent: percent(results.finished, results.learners) })}
+        />
+        <AdminStatCard
+          label={t("stats.averageDays")}
+          value={
+            results.averageDaysToFinish === null
+              ? DASH
+              : t("stats.days", { count: results.averageDaysToFinish })
+          }
+          hint={t("stats.averageDaysHint")}
+        />
       </div>
       <section aria-labelledby="steps-title" className={CARD}>
         <h2 id="steps-title" className="text-lg leading-snug font-bold break-words">
@@ -140,11 +154,21 @@ function Figures({ results }: { results: CourseResults }) {
             tabIndex={0}
             className="relative mt-3 overflow-x-auto rounded-md outline-none focus-visible:ring-3 focus-visible:ring-admin-ink/20"
           >
-            <table className="w-full min-w-[620px] border-collapse text-left text-[13px]">
+            <table className="w-full min-w-[760px] border-collapse text-left text-[13px]">
               <caption className="sr-only">{t("quizzes.title")}</caption>
               <thead>
                 <tr className="border-b border-admin-border text-admin-muted [&>th]:px-2 [&>th]:py-2">
-                  {(["quiz", "took", "firstTry", "passed", "mostMissed"] as const).map((key) => (
+                  {(
+                    [
+                      "quiz",
+                      "took",
+                      "attempts",
+                      "average",
+                      "firstTry",
+                      "passed",
+                      "mostMissed",
+                    ] as const
+                  ).map((key) => (
                     <th key={key} scope="col">
                       {t(`quizzes.${key}`)}
                     </th>
@@ -158,6 +182,10 @@ function Figures({ results }: { results: CourseResults }) {
                       {quiz.title}
                     </th>
                     <td className="tabular-nums">{quiz.took}</td>
+                    <td className="tabular-nums">{quiz.attempts}</td>
+                    <td className="tabular-nums">
+                      {quiz.averagePercent === null ? DASH : `${quiz.averagePercent}%`}
+                    </td>
                     <td className="tabular-nums whitespace-nowrap">
                       {quiz.took
                         ? `${quiz.passedFirstTry} (${percent(quiz.passedFirstTry, quiz.took)})`

@@ -3,7 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MyLearning, OnlineCourse, OnlineLesson, OnlineQuiz } from "@/features/learning/api";
 import { catalog } from "@/features/learning/data";
 
+import { certificateStore } from "./certificates";
+import { completionStore } from "./lms-certificates";
+import { publish, rulesOf } from "./published";
 import { questionsOf } from "./quiz-questions";
+import { closeExpired, triesStore } from "./quizzes";
+import { originals } from "./studio-seed";
 import { callApi, stubStores } from "./test-api";
 
 beforeEach(() => {
@@ -194,4 +199,144 @@ it.each([
   const answers = { ...answersTo("final-quiz"), q2 };
   const { body } = await submit((await start(final)).id, answers, final);
   expect(body.result!.right).toBe(9);
+});
+
+const FINAL = `${COURSE}/quizzes/final-quiz`;
+const LIMIT_MS = 20 * 60_000;
+const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+const save = (id: string, answers: object, path = DECKS) =>
+  call("PUT", `${path}/attempts/${id}`, { answers });
+/** The course as learners have it, ready to publish with a change. */
+function versionNow() {
+  const { modules, quizzes } = structuredClone(originals.find((c) => c.code === ai.code)!);
+  return {
+    modules: modules.map((m) => ({
+      ...m,
+      steps: m.steps.map((step) => ({ ...step, free: false })),
+    })),
+    quizzes,
+    rules: rulesOf(ai.code),
+  };
+}
+const certificates = async () =>
+  (await certificateStore.read()).filter((c) => c.online?.email === "student@example.com");
+
+it("counts the seconds down, rounded up", async () => {
+  expect((await call("GET", DECKS)).body).toMatchObject({ minutes: 20, attempt: null });
+  expect((await start()).secondsLeft).toBe(1200);
+  later(500);
+  expect((await call("GET", DECKS)).body.attempt!.secondsLeft).toBe(1200);
+  later(LIMIT_MS - 1000);
+  expect((await call("GET", DECKS)).body.attempt!.secondsLeft).toBe(1);
+});
+
+it("hands a try in at its end with the answers saved, on the day it ended", async () => {
+  vi.setSystemTime(new Date("2026-12-25T16:50:00Z"));
+  const { id } = await start();
+  const some = { q1: answersTo("quiz-decks").q1! };
+  await save(id, some);
+  later(LIMIT_MS);
+  expect((await save(id, answersTo("quiz-decks"))).body).toEqual({ code: "attempt_closed" });
+  expect((await submit(id, answersTo("quiz-decks"))).body).toEqual({ code: "attempt_closed" });
+  later(60_000);
+  expect((await call("GET", DECKS)).body).toMatchObject({
+    attempt: null,
+    triesLeft: 2,
+    result: { right: 1, passed: false, timedOut: true, submittedAt: "2026-12-25T17:10:00.000Z" },
+  });
+  expect((await submit(id, answersTo("quiz-decks"))).body).toEqual({ code: "attempt_closed" });
+});
+
+it("keeps the time a try started with, and gives an old try no limit", async () => {
+  const { id } = await start();
+  await publish("AI2601-201", {
+    ...versionNow(),
+    rules: { ...rulesOf("AI2601-201"), quizMinutes: 10 },
+  });
+  later(LIMIT_MS - 1000);
+  expect((await call("GET", DECKS)).body).toMatchObject({
+    minutes: 20,
+    attempt: { id, secondsLeft: 1 },
+  });
+
+  const store = triesStore("student@example.com");
+  const all = await store.read();
+  delete all["AI2601-201/quiz-decks"]![0]!.minutes;
+  delete all["AI2601-201/quiz-decks"]![0]!.endsAt;
+  await store.write(all);
+  later(LIMIT_MS);
+  expect((await call("GET", DECKS)).body).toMatchObject({
+    minutes: null,
+    attempt: { id, secondsLeft: null },
+  });
+  expect((await submit(id, answersTo("quiz-decks"))).body.result!.timedOut).toBe(false);
+});
+
+it.each([true, false])(
+  "completes the course once when a timed-out final try passes, approval %s",
+  async (approve) => {
+    if (!approve)
+      await publish("AI2601-201", {
+        ...versionNow(),
+        rules: { ...rulesOf("AI2601-201"), approveCertificates: false },
+      });
+    await finishTheRest();
+    const { id } = await start(FINAL);
+    await save(id, answersTo("final-quiz", 2), FINAL);
+    later(LIMIT_MS);
+    const [a, b] = await Promise.all([learned(), learned()]);
+    for (const course of [a, b])
+      expect(course.certificate.status).toBe(approve ? "awaiting_approval" : "issued");
+    await learned();
+    const done = (await completionStore.read()).filter(
+      (c) => c.online.email === "student@example.com",
+    );
+    expect(done).toHaveLength(1);
+    expect(await certificates()).toHaveLength(approve ? 0 : 1);
+  },
+);
+
+it("voids a timed-out final try when a new step locks it", async () => {
+  await finishTheRest();
+  const { id } = await start(FINAL);
+  await save(id, answersTo("final-quiz"), FINAL);
+  const version = versionNow();
+  const first = version.modules[0]!.steps[0]!;
+  version.modules[0]!.steps.push({ ...first, id: "new-lesson" });
+  await publish("AI2601-201", version);
+  later(LIMIT_MS);
+  expect((await learned()).completedAt).toBeNull();
+  expect((await triesStore("student@example.com").read())["AI2601-201/final-quiz"]).toBeUndefined();
+});
+
+it("voids a try that runs out after access was taken away", async () => {
+  await start();
+  const revoked = triesStore("revoked@example.com");
+  await revoked.write(await triesStore("student@example.com").read());
+  later(LIMIT_MS);
+  await call("GET", "/me/learning", undefined, "revoked");
+  expect(await revoked.read()).toEqual({});
+});
+
+it("closes tries in the order they ended, so a quiz that passed first opens the final quiz", () => {
+  const attempt = (id: string, endsAt: string) => ({
+    id,
+    questions: [],
+    passMark: 0,
+    answers: {},
+    submittedAt: null,
+    endsAt,
+  });
+  const all = {
+    "c/final": [attempt("b", "2026-12-25T09:20:00.000Z")],
+    "c/quiz": [attempt("a", "2026-12-25T09:10:00.000Z")],
+  };
+  const now = closeExpired(
+    all,
+    (key, _, closed) => key === "c/quiz" || Boolean(closed["c/quiz"]![0]!.submittedAt),
+  );
+  expect(now["c/final"]![0]).toMatchObject({
+    timedOut: true,
+    submittedAt: all["c/final"][0]!.endsAt,
+  });
 });

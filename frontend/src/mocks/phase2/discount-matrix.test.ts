@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_TIERS } from "@/features/admin/promotions/schema";
 import type { DiscountSource } from "@/lib/api/phase2";
 
-import { priceQuote, type PriceablePromotion, type PricedCourse } from "./promotions-pricing";
+import {
+  priceOnline,
+  priceQuote,
+  type PriceablePromotion,
+  type PricedCourse,
+} from "./promotions-pricing";
 
 // P2.4-09: every discount rule on one $40 course.
 type Kind = "early" | "half" | "group" | "bogo" | "expired" | "usedUp" | "otherCourse";
@@ -167,4 +172,28 @@ describe("discount matrix", () => {
     expect(applied.reduce((sum, d) => sum + d.amountCents, 0)).toBe(quote.discountCents);
     expect(quote.discounts.every((d) => d.applied || d.reason)).toBe(true);
   });
+});
+
+// An online course: one person, and group and Buy 1 Get 1 never cover it (D17, D35).
+const ONLINE: { kinds: Kind[]; member?: boolean; stacking?: boolean; total: number }[] = [
+  { kinds: [], total: 4000 },
+  { kinds: [], member: true, total: 3600 },
+  { kinds: ["early"], member: true, total: 3200 },
+  { kinds: ["early", "half"], member: true, total: 2000 },
+  { kinds: ["early"], member: true, stacking: true, total: 2880 },
+  { kinds: ["group", "bogo"], total: 4000 },
+  { kinds: ["expired", "usedUp", "otherCourse"], total: 4000 },
+];
+
+it.each(ONLINE)("online $kinds member $member stacking $stacking", (row) => {
+  const quote = priceOnline({
+    course,
+    asMember: row.member ?? false,
+    memberPercent: 10,
+    stacking: row.stacking ?? false,
+    at: "2026-12-23T10:00:00+07:00",
+    promotions: row.kinds.map((kind) => ({ ...PROMOS[kind], id: kind, name: kind })),
+  });
+  expect(quote).toMatchObject({ kind: "online_course", totalCents: row.total, freeCourses: [] });
+  expect(quote.lines).toHaveLength(1);
 });

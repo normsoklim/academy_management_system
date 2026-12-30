@@ -1,23 +1,28 @@
 import { delay, http, HttpResponse, type RequestHandler } from "msw";
 
 import {
+  coversOnline,
   DEFAULT_TIERS,
   promotionSchema,
   simulateSchema,
   type PromotionInput,
 } from "@/features/admin/promotions/schema";
 import { courses } from "@/features/catalog/data";
+import { catalog as onlineCatalog } from "@/features/learning/data";
 
 import { readCourses } from "../courses-store";
 import { invalid } from "../session";
-import { isAttemptOf, ordersStore, paymentsStore } from "./checkout-store";
+import { settleDueOrders } from "./checkout";
+import { isAttemptOf, ordersStore, paymentsStore, type StoredOrder } from "./checkout-store";
 import { promoCodeHandlers } from "./promo-codes";
 import {
+  priceOnline,
   priceQuote,
   promotionState,
   type PriceablePromotion,
   type PricedCourse,
 } from "./promotions-pricing";
+import { saleOf } from "./published";
 import { fieldErrors, mockStore, problem, recordAudit, requirePermission } from "./store";
 import { readSettings } from "./system";
 
@@ -101,15 +106,25 @@ const SEED: StoredPromotion[] = [
 
 export const promotionsStore = mockStore<StoredPromotion[]>("promotions", SEED);
 
-/** With today's use counts: an order counts from when it is made, unless it closes unpaid. */
-export async function readPromotions(): Promise<StoredPromotion[]> {
+/**
+ * With today's use counts: an order counts from when it is made, unless it closes unpaid. `skip`
+ * leaves out open unpaid orders, never paid or free ones.
+ */
+export async function readPromotions(
+  skip?: (order: StoredOrder) => boolean,
+): Promise<StoredPromotion[]> {
   const [all, orders, payments] = await Promise.all([
     promotionsStore.read(),
     ordersStore.read(),
     paymentsStore.read(),
   ]);
   const used = orders
-    .filter((o) => !o.closed || payments.some((p) => p.paidAt && isAttemptOf(o)(p)))
+    .filter(
+      (o) =>
+        o.freeAt ||
+        payments.some((p) => p.paidAt && isAttemptOf(o)(p)) ||
+        (!o.closed && !skip?.(o)),
+    )
     .flatMap((o) => o.quote.discounts)
     .filter((d) => d.applied);
   return all.map((p) => ({
@@ -146,10 +161,11 @@ async function readInput(request: Request, saved?: StoredPromotion) {
   const bad = await invalid(promotionSchema, request.clone());
   if (bad) return bad;
   const input = promotionSchema.parse(await request.json());
-  const listed = await staffCourses();
-  const known = (codes: string[], kept: string[] = []) =>
-    codes.every((c) => kept.includes(c) || listed.some((k) => k.code === c));
-  if (!known(input.courseCodes, saved?.courseCodes))
+  const listed: { code: string }[] = await staffCourses();
+  const known = (codes: string[], kept: string[] = [], also: { code: string }[] = []) =>
+    codes.every((c) => kept.includes(c) || [...listed, ...also].some((k) => k.code === c));
+  const online = coversOnline(input.type) ? onlineCatalog : [];
+  if (!known(input.courseCodes, saved?.courseCodes, online))
     return fieldErrors({ courseCodes: "coursesInvalid" });
   if (!known(input.freeCourseCodes, saved?.freeCourseCodes))
     return fieldErrors({ freeCourseCodes: "coursesInvalid" });
@@ -163,6 +179,7 @@ export const promotionsHandlers: RequestHandler[] = [
     await delay(300);
     const me = await requirePermission(cookies, "promotions.manage");
     if (me instanceof Response) return me;
+    await settleDueOrders();
     const all = await readPromotions();
     return HttpResponse.json({ promotions: all.filter((p) => !p.deletedAt).map(view) });
   }),
@@ -171,6 +188,7 @@ export const promotionsHandlers: RequestHandler[] = [
     await delay(300);
     const me = await requirePermission(cookies, "promotions.manage");
     if (me instanceof Response) return me;
+    await settleDueOrders();
     const found = (await readPromotions()).find((p) => p.id === params.id && !p.deletedAt);
     return found ? HttpResponse.json({ promotion: view(found) }) : notFound();
   }),
@@ -182,17 +200,32 @@ export const promotionsHandlers: RequestHandler[] = [
     if (bad) return bad;
     const input = simulateSchema.parse(await request.json());
     const listed = await staffCourses();
+    const online = onlineCatalog.find((c) => c.code === input.courseCode);
     const course = listed.find((c) => c.code === input.courseCode);
-    if (!course) return problem(404, "course_not_found");
+    if (!online && !course) return problem(404, "course_not_found");
+    if (online && input.attendeeCount > 1)
+      return fieldErrors({ attendeeCount: "attendeeCountInvalid" });
+    // Orders past their hold give their use back, as in the student's price.
+    await settleDueOrders();
     const settings = await readSettings();
-    const quote = priceQuote({
-      ...input,
-      course,
+    const priced = {
       memberPercent: settings.memberPercent,
       stacking: settings.discountStacking,
-      catalog: listed.filter((c) => c.status === "published"),
       promotions: (await readPromotions()).filter((p) => !p.deletedAt),
-    });
+    };
+    const quote = online
+      ? priceOnline({
+          ...priced,
+          course: { ...online, priceCents: (await saleOf(online.code)).priceCents },
+          asMember: input.asMember,
+          at: input.at,
+        })
+      : priceQuote({
+          ...input,
+          ...priced,
+          course: course!,
+          catalog: listed.filter((c) => c.status === "published"),
+        });
     return quote === "quote_required" ? problem(409, quote) : HttpResponse.json({ quote });
   }),
 

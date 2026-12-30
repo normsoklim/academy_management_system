@@ -48,7 +48,13 @@ const course = {
     },
   ],
   quizzes: { f: Array.from({ length: 5 }, () => question) },
-  rules: { watchedPercent: 90, passPercent: 70, triesPerDay: 3, approveCertificates: true },
+  rules: {
+    watchedPercent: 90,
+    passPercent: 70,
+    triesPerDay: 3,
+    quizMinutes: null,
+    approveCertificates: true,
+  },
 } as unknown as StudioCourseDetail;
 
 describe("course draft", () => {

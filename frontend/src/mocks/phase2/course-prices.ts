@@ -17,6 +17,7 @@ import {
 import { loadBatches } from "./batches-store";
 import { settleDueOrders } from "./checkout";
 import { isMember } from "./memberships";
+import { onlineQuote } from "./online-prices";
 import { pricedCourses, readPromotions } from "./promotions";
 import { percentOf, priceQuote, promotionState } from "./promotions-pricing";
 import { saleOf } from "./published";
@@ -118,18 +119,21 @@ async function coursePrice(code: string, asMember: boolean): Promise<CoursePrice
   };
 }
 
-/** Video courses have the member price only; promotions for them are P3.2-06. */
 // shortcut: the price filter and sort of the catalog still use the static price; the API will not.
-async function videoPrice({ code }: VideoCourse, asMember: boolean): Promise<CoursePrice> {
-  const { memberPercent } = await readSettings();
-  const { priceCents } = await saleOf(code);
-  const memberPrice = priceCents - percentOf(priceCents, memberPercent);
+async function videoPrice(
+  { code, title, category }: VideoCourse,
+  email: string | null,
+): Promise<CoursePrice> {
+  // Gives back the promotion uses of orders past their hold.
+  await settleDueOrders();
+  const [{ memberPercent }, { priceCents }] = await Promise.all([readSettings(), saleOf(code)]);
+  const { quote, promotion } = await onlineQuote({ code, title, category, priceCents }, email);
   return {
     code,
     priceCents,
-    memberPriceCents: memberPercent > 0 ? memberPrice : null,
-    yourPriceCents: asMember ? memberPrice : priceCents,
-    promotion: null,
+    memberPriceCents: memberPercent > 0 ? priceCents - percentOf(priceCents, memberPercent) : null,
+    yourPriceCents: quote.totalCents,
+    promotion,
   };
 }
 
@@ -187,9 +191,10 @@ export const coursePricesHandlers: RequestHandler[] = [
     );
     const { items, total, page, totalPages } = paginate(catalogItems(query), query.page);
     const asMember = await member(cookies);
+    const email = (await hasActiveSession(cookies)) ? sessionEmail(cookies) : null;
     const courses = await Promise.all(
       items.map((c) =>
-        c.mode === "online_video" ? videoPrice(c, asMember) : coursePrice(c.code, asMember),
+        c.mode === "online_video" ? videoPrice(c, email) : coursePrice(c.code, asMember),
       ),
     );
     return HttpResponse.json({

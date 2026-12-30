@@ -186,7 +186,7 @@ export function Offer({ course }: { course: OnlineCourse }) {
   const tLibrary = useTranslations("Learn.library");
   const tHome = useTranslations("Learn.home");
   const date = useShortDate();
-  const { access, locked, next, accessPeriod } = course;
+  const { access, locked, next, accessPeriod, priceCents, yourPriceCents, promotion } = course;
   const open = access.length > 0;
   const included = [
     t("allLessons", { lessons: course.lessons, quizzes: course.quizzes }),
@@ -247,8 +247,20 @@ export function Offer({ course }: { course: OnlineCourse }) {
             {locked === "revoked" ? null : (
               <>
                 <p className="text-[44px] leading-none font-bold tracking-[-1px]">
-                  {price(course.yourPriceCents)}
+                  {price(yourPriceCents)}
                 </p>
+                {yourPriceCents < priceCents ? (
+                  <p className="mt-2 text-[16px] text-lms-muted">
+                    <s>{t("was", { price: price(priceCents) })}</s>
+                  </p>
+                ) : null}
+                {/* Not when the member discount beat it. shortcut: worked out from the price, as in the
+                    public catalog, so not named on a tie or with stacking; needs an API field. */}
+                {promotion && promotion.priceCents === yourPriceCents ? (
+                  <p className="mt-1 text-[15px] font-bold text-lms-red-deep">
+                    {t("promotionUntil", { name: promotion.name, date: date(promotion.endsAt) })}
+                  </p>
+                ) : null}
                 <p className="mt-2.5 text-[16px] leading-[1.6] text-lms-body">
                   {t(`period.${accessPeriod.unit}`, { count: accessPeriod.count })}
                 </p>

@@ -100,3 +100,12 @@ it("says which captions learners would miss", () => {
     { kind: "captions_missing", title, languages: ["en"] },
   ]);
 });
+
+it("names a time limit that a version saved without the rule never had", () => {
+  const old = structuredClone(live);
+  delete (old.rules as Partial<typeof old.rules>).quizMinutes;
+  expect(changesBetween(old, live)).toEqual([]);
+  expect(changesBetween(old, { ...live, rules: { ...live.rules, quizMinutes: 20 } })).toEqual([
+    { kind: "rule", rule: "quizMinutes", from: null, to: 20 },
+  ]);
+});

@@ -1,5 +1,6 @@
 import type { Course } from "@/features/catalog/data";
 import { apiFetch } from "@/lib/api/client";
+import type { CoursePrice } from "@/lib/api/phase2";
 
 import type { Played } from "./watch";
 
@@ -101,8 +102,10 @@ export type LibraryCourse = Pick<
   quizzes: number;
   durationSeconds: number;
   priceCents: number;
-  /** What this student pays: the member price for a member (D35). */
+  /** What this student pays now, with the discount that applies: member or promotion (D17, D35). */
   yourPriceCents: number;
+  /** The running promotion, as in the public catalog. `priceCents` is null when it gives this visitor nothing. */
+  promotion: CoursePrice["promotion"];
   passEligible: boolean;
   /** How long a purchase opens the course (D37). */
   accessPeriod: { count: number; unit: "day" | "month" };
@@ -225,6 +228,8 @@ export type OnlineQuiz = {
   triesLeft: number | null;
   /** Set when no try is left today. */
   nextTryAt: string | null;
+  /** Time limit of the open try, else of the next one. Null is no limit. */
+  minutes: number | null;
   attempt: {
     id: string;
     /** True or false is a `single` with two options. */
@@ -235,6 +240,8 @@ export type OnlineQuiz = {
       options: { id: string; text: string }[];
     }[];
     answers: QuizAnswers;
+    /** From the server, so a wrong clock here does not matter. Null is no limit. */
+    secondsLeft: number | null;
   } | null;
   /** The try that passed, else the last one handed in. */
   result: {
@@ -244,6 +251,8 @@ export type OnlineQuiz = {
     passMark: number;
     passed: boolean;
     submittedAt: string;
+    /** The time ran out: the server handed in the answers saved by then. */
+    timedOut: boolean;
     review:
       | {
           questionId: string;

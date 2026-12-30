@@ -141,4 +141,49 @@ describe("promotions mock", () => {
     });
     expect([many.status, many.body]).toEqual([409, { code: "quote_required" }]);
   });
+
+  it("takes online courses for early bird and 50% off only", async () => {
+    const online = "TAX2601-101";
+    const save = (body: object) =>
+      callApi<One & { errors?: Record<string, string> }>("admin", "POST", BASE, {
+        ...input,
+        courseCodes: [online],
+        ...body,
+      });
+    expect((await save({})).status).toBe(201);
+    expect((await save({ type: "fifty_off" })).status).toBe(201);
+    const tiers = [{ minAttendees: 2, maxAttendees: 4, percentOff: 5 }];
+    for (const body of [
+      { type: "group", tiers },
+      { type: "buy_one_get_one", freeCourseCodes: ["IT2701-101"] },
+    ])
+      expect((await save(body)).body.errors).toEqual({ courseCodes: "coursesInvalid" });
+    for (const type of ["early_bird", "buy_one_get_one"]) {
+      const bad = await save({ type, courseCodes: ["AI2601-101"], freeCourseCodes: [online] });
+      // Early bird drops the free courses, so only Buy 1 Get 1 can be refused for one.
+      if (type === "buy_one_get_one")
+        expect(bad.body.errors).toEqual({ freeCourseCodes: "coursesInvalid" });
+    }
+  });
+
+  it("prices an online course for one person, from its sale price", async () => {
+    const simulate = (attendeeCount: number) =>
+      callApi<{ quote: Quote; errors?: Record<string, string> }>(
+        "admin",
+        "POST",
+        `${BASE}/simulate`,
+        { courseCode: "TAX2601-101", attendeeCount, asMember: true, at: "2026-12-28T10:00" },
+      );
+    await callApi("admin", "PUT", "/admin/online-courses/TAX2601-101/sale", {
+      priceCents: 3000,
+      accessPeriod: { count: 6, unit: "month" },
+      passEligible: true,
+    });
+    expect((await simulate(1)).body.quote).toMatchObject({
+      kind: "online_course",
+      totalCents: 2700,
+      freeCourses: [],
+    });
+    expect((await simulate(2)).body.errors).toEqual({ attendeeCount: "attendeeCountInvalid" });
+  });
 });

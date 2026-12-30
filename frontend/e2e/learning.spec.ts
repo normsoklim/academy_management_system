@@ -81,7 +81,10 @@ test("a student compares the learning pass, and a pass holder is not asked to bu
   const get = page.getByRole("link", { name: "Get the pass" });
   await expect(get).toHaveAttribute("href", "/en/learn/pass/checkout");
   await expect(page.getByText("Practical AI for Everyday Work (yours) and Tax")).toBeVisible();
-  await expect(page.getByRole("row", { name: /^You pay/ })).toContainText("Once, from $15");
+  // $14.40 while the January early bird runs.
+  await expect(page.getByRole("row", { name: /^You pay/ })).toContainText(
+    /Once, from \$(14\.40|15)/,
+  );
 
   await page.context().clearCookies();
   await login(page, "gracepass@example.com", { next: "/en/learn" });
@@ -119,8 +122,14 @@ test("a student resumes a lesson, watches some of it and finds the place again",
     await video.getByRole("button", { name: "Pause" }).press("Enter");
     await saved;
     await position.press("ArrowRight");
+    // The list closes and comes back, with the focus on its button.
+    await page.getByRole("button", { name: "Hide lessons" }).press("Enter");
+    await expect(page.getByRole("button", { name: "Show lessons" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("link", { name: "Go to next item" })).toBeVisible();
     const stopped = await position.getAttribute("aria-valuetext");
 
+    await page.getByRole("button", { name: "Files (3)" }).press("Enter");
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: /^Lesson transcript/ }).press("Enter");
     expect((await download).suggestedFilename()).toBe("transcript.pdf");
@@ -282,9 +291,18 @@ test("a student takes a module quiz, fails it, tries again and passes", async ({
   };
 
   try {
+    // A timed quiz never starts by itself.
+    await expect(title).toHaveText("This quiz has a time limit");
+    await page.getByRole("button", { name: "Start the quiz" }).press("Enter");
     await expect(title).toHaveText("What should each slide carry?");
+    await expect(page.getByText(/^Time left: (20:00|19:\d\d)$/)).toBeVisible();
     await expect(page.getByText("Try 1 of 3")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Next", exact: true })).toBeDisabled();
+    // Any question can be opened at once, but all need an answer before handing in.
+    await page.getByRole("button", { name: /^Question 5, not answered/ }).press("Enter");
+    await expect(page.getByText("Question 5 of 5.")).toBeVisible();
+    await expect(title).toBeFocused();
+    await expect(page.getByRole("button", { name: "Finish quiz" })).toBeDisabled();
+    await page.getByRole("button", { name: /^Question 1, not answered/ }).press("Enter");
     const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.ok());
     await page.getByRole("radio", { name: "Three bullet points" }).press("Space");
     await saved;

@@ -33,6 +33,13 @@ const STATE_TEXT: Record<StudioState, string> = {
 };
 const columnHelper = adminTable.createAppColumnHelper<StudioCourse>();
 const link = cn(ADMIN_CELL_LINK, "inline-flex min-h-11 min-w-11 items-center justify-center");
+// The table's headings do not wrap by themselves, and these two are long.
+const wrapped = (text: string) => (
+  <span className="inline-block max-w-28 text-left whitespace-normal">{text}</span>
+);
+const percentCell = (value: number | undefined) => (
+  <span className="tabular-nums">{value === undefined ? "-" : `${value}%`}</span>
+);
 
 // P3.0-07i: the online courses, and the changes waiting for review (D42).
 export function CoursesScreen() {
@@ -96,6 +103,26 @@ export function CoursesScreen() {
     }),
     columnHelper.accessor("learners", { header: t("columns.learners"), enableGlobalFilter: false }),
     columnHelper.accessor("finished", { header: t("columns.finished"), enableGlobalFilter: false }),
+    // Undefined, not null, so that the table can keep empty values last both ways.
+    columnHelper.accessor(
+      (c) => (c.learners ? Math.round((c.finished / c.learners) * 100) : undefined),
+      {
+        id: "completion",
+        header: () => wrapped(t("columns.completion")),
+        cell: (info) => percentCell(info.getValue()),
+        sortFn: "basic",
+        sortUndefined: "last",
+        enableGlobalFilter: false,
+      },
+    ),
+    columnHelper.accessor((c) => c.averageQuizPercent ?? undefined, {
+      id: "averageQuiz",
+      header: () => wrapped(t("columns.averageQuiz")),
+      cell: (info) => percentCell(info.getValue()),
+      sortFn: "basic",
+      sortUndefined: "last",
+      enableGlobalFilter: false,
+    }),
     columnHelper.display({
       id: "open",
       header: () => <span className="sr-only">{t("columns.open")}</span>,

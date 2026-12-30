@@ -1,7 +1,8 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { CheckIcon } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +25,7 @@ import {
   type OnlineQuiz,
   type QuizAnswers,
 } from "../api";
-import { tryNumber, useShortDate } from "../format";
+import { clock, listOf, tryNumber, useShortDate } from "../format";
 import { stepHref } from "../steps";
 import { FocusHeading } from "./FocusHeading";
 import { isNoAccess } from "./LearnPage";
@@ -81,7 +82,8 @@ export function QuizPlayer({
     }
     if (!(e instanceof ApiError && e.status === 409)) return false;
     const now = await getQuiz(quiz).catch(() => null);
-    if (now) show(now, "elsewhere");
+    // A try the clock handed in was not handed in anywhere else.
+    if (now) show(now, now.result?.timedOut ? null : "elsewhere");
     return now !== null;
   };
   const start = async () => {
@@ -121,6 +123,8 @@ export function QuizPlayer({
             onGraded={show}
             handled={handled}
           />
+        ) : !quiz.result && quiz.state === "open" ? (
+          <Intro quiz={quiz} focus={moved} starting={starting} onStart={start} />
         ) : (
           <Result quiz={quiz} focus={moved} starting={starting} onStart={start} />
         )}
@@ -136,6 +140,42 @@ const Bars = ({ colors }: { colors: string[] }) => (
     ))}
   </div>
 );
+
+const HEADING =
+  "mt-7 text-[52px] leading-[1.08] font-bold tracking-[-1.5px] max-[701px]:text-[38px]";
+
+/** Before the first try of a timed quiz: the clock only runs once the student says so. */
+function Intro({
+  quiz,
+  focus,
+  starting,
+  onStart,
+}: {
+  quiz: OnlineQuiz;
+  focus: boolean;
+  starting: boolean;
+  onStart: () => void;
+}) {
+  const t = useTranslations("Learn.quiz");
+  return (
+    <>
+      <FocusHeading focus={focus} className={HEADING}>
+        {t("introTitle")}
+      </FocusHeading>
+      <p className="mt-3 text-[18px] leading-[1.6] text-lms-body">
+        {t("introText", {
+          minutes: quiz.minutes ?? 0,
+          count: quiz.questionCount,
+          mark: quiz.passMark,
+        })}
+      </p>
+      <p className="mt-3 text-base leading-[1.6] text-lms-body">{t("introRule")}</p>
+      <Button className={cn(RED, "mt-7")} disabled={starting} onClick={onStart}>
+        {t("startTimed")}
+      </Button>
+    </>
+  );
+}
 
 /** One question with its options. */
 export function Question({
@@ -218,20 +258,32 @@ function Asking({
   const [unsaved, setUnsaved] = useState(false);
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState<"no" | "yes" | "failed">("no");
+  const locale = useLocale();
+  // A moment on this device's clock, so time asleep or in a hidden tab counts too.
+  const [deadline, setDeadline] = useState(() =>
+    attempt.secondsLeft === null ? null : Date.now() + attempt.secondsLeft * 1000,
+  );
+  const [left, setLeft] = useState(attempt.secondsLeft);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const timeUp = left === 0;
+  const timeUpText = useRef<HTMLParagraphElement>(null);
   // Saves go one after the other, so an older one never arrives last. Handing in stops them.
   const saves = useRef<Promise<void>>(Promise.resolve());
   const newest = useRef(answers);
   const stopped = useRef(false);
+  const waiting = useRef(0);
+  const handingIn = useRef<Promise<void>>(Promise.resolve());
 
   const question = questions[index]!;
   const given = answers[question.id] ?? [];
   const last = index === questions.length - 1;
+  const missing = questions.flatMap((q, i) => (answers[q.id]?.length ? [] : [String(i + 1)]));
 
-  const choose = (options: string[]) => {
-    const next = { ...newest.current, [question.id]: options };
-    newest.current = next;
-    setAnswers(next);
+  const save = () => {
+    const next = newest.current;
+    waiting.current += 1;
     saves.current = saves.current.then(async () => {
+      waiting.current -= 1;
       // A newer choice is waiting in the queue and carries this one too.
       if (stopped.current || newest.current !== next) return;
       try {
@@ -243,12 +295,18 @@ function Asking({
       }
     });
   };
+  const choose = (options: string[]) => {
+    const next = { ...newest.current, [question.id]: options };
+    newest.current = next;
+    setAnswers(next);
+    save();
+  };
   const go = (to: number) => {
     setIndex(to);
     setTurned(true);
     window.scrollTo(0, 0);
   };
-  const submit = async () => {
+  const send = async () => {
     stopped.current = true;
     setSending("yes");
     try {
@@ -257,46 +315,188 @@ function Asking({
       if (await handled(e)) return;
       stopped.current = false;
       setSending("failed");
+      // Saves waiting while this was sent were dropped, and the clock may still run out.
+      save();
     }
   };
+  const submit = () => {
+    handingIn.current = send();
+  };
+
+  /** The server decides whether the time is over, and what the saved answers are worth. */
+  const finishTime = async () => {
+    await saves.current;
+    await handingIn.current;
+    stopped.current = true;
+    try {
+      const now = await getQuiz(quiz);
+      if (now.attempt?.id !== attempt.id) return onGraded(now);
+      const seconds = now.attempt.secondsLeft;
+      if (seconds === 0) return setLoadFailed(true);
+      stopped.current = false;
+      setAsking(false);
+      setLeft(seconds);
+      setDeadline(seconds === null ? null : Date.now() + seconds * 1000);
+    } catch (e) {
+      if (!(await handled(e))) setLoadFailed(true);
+    }
+  };
+  const onTimeUp = useEffectEvent(finishTime);
+  useEffect(() => {
+    if (!timeUp) return;
+    timeUpText.current?.focus();
+    const timer = setTimeout(() => void onTimeUp());
+    return () => clearTimeout(timer);
+  }, [timeUp]);
+
+  useEffect(() => {
+    if (deadline === null) return;
+    const tick = () => setLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+    const timer = setInterval(tick, 500);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [deadline]);
+
+  // A failed save is tried again by itself: with a time limit there may be no next choice.
+  const retry = useEffectEvent(() => {
+    if (!waiting.current) save();
+  });
+  useEffect(() => {
+    if (!unsaved || timeUp) return;
+    const timer = setInterval(() => retry(), 3000);
+    return () => clearInterval(timer);
+  }, [unsaved, timeUp]);
+
+  // Changes only at 5 minutes, 1 minute and 10 seconds, so it is not read out every second.
+  const warning =
+    left === null || left > 300
+      ? ""
+      : timeUp
+        ? "" // The banner says it.
+        : left > 60
+          ? t("minutesLeft", { minutes: 5 })
+          : left > 10
+            ? t("minutesLeft", { minutes: 1 })
+            : t("secondsLeft", { seconds: 10 });
 
   return (
     <>
-      <Bars
-        colors={questions.map((q, i) =>
-          i === index ? "bg-[#a79ae3]" : answers[q.id]?.length ? "bg-lms-ai" : "bg-lms-track",
-        )}
-      />
-      <p className="mt-7 text-base text-lms-body">
-        {t("progress", {
-          n: index + 1,
-          total: questions.length,
-          mark: quiz.passMark,
-        })}
-      </p>
-      <Question question={question} given={given} focus={turned} onChoose={choose} />
-      <p role="status" className="mt-4 text-[15px] text-lms-body empty:hidden">
-        {unsaved ? t("unsaved") : null}
-      </p>
-      <div className="mt-8 flex flex-wrap justify-between gap-3">
-        {index > 0 ? (
-          <Button variant="outline" className={OUTLINE} onClick={() => go(index - 1)}>
-            {t("previous")}
-          </Button>
-        ) : (
-          <span />
-        )}
-        <Button
-          className={cn(RED, "disabled:bg-lms-rule disabled:text-lms-muted disabled:opacity-100")}
-          disabled={given.length === 0}
-          onClick={() => (last ? setAsking(true) : go(index + 1))}
-        >
-          {t(last ? "finish" : "next")}
-        </Button>
-      </div>
+      {timeUp ? (
+        <div className="mb-6 rounded-2xl bg-lms-red-tint px-5 py-4 text-base">
+          <p ref={timeUpText} role="status" tabIndex={-1} className="font-semibold outline-none">
+            {t(loadFailed ? "timeUpFailed" : "timeUpSending")}
+          </p>
+          {loadFailed ? (
+            <Button
+              className={cn(RED, "mt-3")}
+              onClick={() => {
+                // The button goes away.
+                timeUpText.current?.focus();
+                setLoadFailed(false);
+                void finishTime();
+              }}
+            >
+              {t("loadResult")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      <fieldset disabled={timeUp} className="min-w-0">
+        <div role="group" aria-label={t("questions")} className="flex flex-wrap gap-2">
+          {questions.map((q, i) => {
+            const answered = Boolean(answers[q.id]?.length);
+            return (
+              <button
+                key={q.id}
+                type="button"
+                aria-label={t("goTo", { n: i + 1, state: answered ? "answered" : "open" })}
+                aria-current={i === index ? "step" : undefined}
+                onClick={() => go(i)}
+                className={cn(
+                  "flex size-11 cursor-pointer flex-col items-center justify-center rounded-xl border-2 text-[15px] leading-none font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring",
+                  answered ? "border-lms-dark bg-lms-track" : "border-lms-control bg-white",
+                  i === index && "bg-lms-dark text-white",
+                )}
+              >
+                {i + 1}
+                {answered ? <CheckIcon aria-hidden="true" className="size-3.5" /> : null}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-7 text-base text-lms-body">
+          {t("progress", {
+            n: index + 1,
+            total: questions.length,
+            mark: quiz.passMark,
+          })}
+        </p>
+        <Question question={question} given={given} focus={turned} onChoose={choose} />
+        <p role="status" className="mt-4 text-[15px] text-lms-body empty:hidden">
+          {unsaved && !timeUp ? t("unsaved") : null}
+        </p>
+        {last && missing.length ? (
+          <p id="quiz-unanswered" className="mt-4 text-[15px] text-lms-body">
+            {t("unanswered", { count: missing.length, list: listOf(missing, locale) })}
+          </p>
+        ) : null}
+        <div className="mt-8 flex flex-wrap justify-between gap-3">
+          {index > 0 ? (
+            <Button variant="outline" className={OUTLINE} onClick={() => go(index - 1)}>
+              {t("previous")}
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div className="flex flex-wrap justify-end gap-3">
+            {!last && !missing.length ? (
+              <Button variant="outline" className={OUTLINE} onClick={() => setAsking(true)}>
+                {t("finish")}
+              </Button>
+            ) : null}
+            <Button
+              className={cn(
+                RED,
+                "disabled:bg-lms-rule disabled:text-lms-muted disabled:opacity-100",
+              )}
+              disabled={last && missing.length > 0}
+              aria-describedby={last && missing.length ? "quiz-unanswered" : undefined}
+              onClick={() => (last ? setAsking(true) : go(index + 1))}
+            >
+              {t(last ? "finish" : "next")}
+            </Button>
+          </div>
+        </div>
+      </fieldset>
+      {left === null ? null : (
+        <>
+          <p
+            role="timer"
+            className="sticky bottom-3 z-10 mt-6 ml-auto w-fit rounded-full bg-lms-dark px-5 py-2.5 text-base font-bold text-white tabular-nums"
+          >
+            {t("timeLeft", { time: clock(left) })}
+          </p>
+          <p aria-live="polite" className="sr-only">
+            {warning}
+          </p>
+        </>
+      )}
 
-      <Dialog open={asking} onOpenChange={(open) => sending !== "yes" && setAsking(open)}>
-        <DialogContent showCloseButton={false}>
+      <Dialog
+        open={asking && !timeUp}
+        onOpenChange={(open) => sending !== "yes" && setAsking(open)}
+      >
+        <DialogContent
+          showCloseButton={false}
+          onCloseAutoFocus={(e) => {
+            if (!timeUp) return;
+            e.preventDefault();
+            timeUpText.current?.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>{t("confirmTitle")}</DialogTitle>
             <DialogDescription className="text-base">
@@ -363,10 +563,7 @@ function Result({
           }
         />
       ) : null}
-      <FocusHeading
-        focus={focus}
-        className="mt-7 text-[52px] leading-[1.08] font-bold tracking-[-1.5px] max-[701px]:text-[38px]"
-      >
+      <FocusHeading focus={focus} className={HEADING}>
         {result ? t("score", { right: result.right, total: result.questionCount }) : t("passed")}
       </FocusHeading>
       <p className="mt-3 text-[18px] leading-[1.6] text-lms-body">
@@ -382,6 +579,18 @@ function Result({
               ? t("failedNoLimit", { mark: quiz.passMark })
               : t("failed", { mark: quiz.passMark, left: quiz.triesLeft })}
       </p>
+      {result?.timedOut ? (
+        <p className="mt-3 text-base leading-[1.6] text-lms-body">{t("timedOut")}</p>
+      ) : null}
+      {!passed && !quiz.nextTryAt && quiz.minutes ? (
+        <p className="mt-3 text-base leading-[1.6] text-lms-body">
+          {t("introText", {
+            minutes: quiz.minutes,
+            count: quiz.questionCount,
+            mark: quiz.passMark,
+          })}
+        </p>
+      ) : null}
       <div className="mt-7 flex flex-wrap gap-3">
         {passed ? (
           <Button asChild className={RED}>

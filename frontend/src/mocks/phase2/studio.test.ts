@@ -10,6 +10,7 @@ import type {
 import type { OnlineCourse, OnlineLesson, OnlineQuiz } from "@/features/learning/api";
 
 import { auditStore } from "./store";
+import { numbers } from "./studio-seed";
 import { callApi, stubStores } from "./test-api";
 
 beforeEach(stubStores);
@@ -313,6 +314,54 @@ describe("course studio mocks", () => {
     expect(JSON.stringify(tax.body)).not.toContain("Choose the best answer");
   });
 
+  it("gives figures that agree with each other, in the list and on every results page", async () => {
+    const list = async () =>
+      (await callApi<{ courses: ListedCourse[] }>("admin", "GET", "/admin/online-courses")).body
+        .courses;
+    const page = async (code: string) =>
+      (
+        await callApi<{ results: CourseResults }>(
+          "admin",
+          "GET",
+          `/admin/online-courses/${code}/results`,
+        )
+      ).body.results;
+    const courses = await list();
+    expect(courses).toHaveLength(6);
+    for (const course of courses) {
+      const { quizzes, averageDaysToFinish, ...results } = await page(course.code);
+      expect(averageDaysToFinish).toBeGreaterThan(0);
+      for (const q of quizzes) {
+        expect(q.attempts).toBeGreaterThanOrEqual(q.took);
+        expect(q.took).toBeGreaterThanOrEqual(q.passed);
+        expect(q.passed).toBeGreaterThanOrEqual(q.passedFirstTry);
+        expect(q.averagePercent).toBeGreaterThanOrEqual(0);
+        expect(q.averagePercent).toBeLessThanOrEqual(100);
+      }
+      const tries = quizzes.reduce((sum, q) => sum + q.attempts, 0);
+      const points = quizzes.reduce((sum, q) => sum + q.attempts * q.averagePercent!, 0);
+      expect(course.averageQuizPercent).toBe(Math.round(points / tries));
+      expect(results.learners).toBe(course.learners);
+      expect(await page(course.code)).toEqual({ ...results, quizzes, averageDaysToFinish });
+    }
+  });
+
+  it("has no averages for a course without learners", async () => {
+    const real = numbers["LAW2601-201"]!;
+    numbers["LAW2601-201"] = { learners: 0, finished: 0 };
+    try {
+      const { results } = (
+        await callApi<{ results: CourseResults }>("admin", "GET", `${LAW}/results`)
+      ).body;
+      expect(results.averageDaysToFinish).toBeNull();
+      for (const q of results.quizzes)
+        expect(q).toMatchObject({ took: 0, attempts: 0, averagePercent: null });
+      expect((await get(LAW)).averageQuizPercent).toBeNull();
+    } finally {
+      numbers["LAW2601-201"] = real;
+    }
+  });
+
   it("shows learners a change only once it is approved, and takes nothing finished away", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-12-28T10:00:00+07:00") });
     const MINE = "/me/online-courses/LAW2601-201";
@@ -336,6 +385,7 @@ describe("course studio mocks", () => {
       watchedPercent: 100,
       passPercent: 60,
       triesPerDay: null,
+      quizMinutes: null,
       approveCertificates: true,
     };
     const saved = (await put(LAW, draft, "admin")).body.course;

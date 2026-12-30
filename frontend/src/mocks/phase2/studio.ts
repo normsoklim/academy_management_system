@@ -20,7 +20,14 @@ import { publish, publishedVersion, saleOf, setSale } from "./published";
 import { sampleFile } from "./sample-file";
 import { fieldErrors, mockStore, problem, recordAudit, requirePermission } from "./store";
 import { changesBetween } from "./studio-changes";
-import { numbers, originals, seedStudio, type StoredCourse, type StoredStep } from "./studio-seed";
+import {
+  daysToFinish,
+  numbers,
+  originals,
+  seedStudio,
+  type StoredCourse,
+  type StoredStep,
+} from "./studio-seed";
 
 // Course studio (Phase 3 draft). A draft changes nothing for learners until it is approved.
 // shortcut: the results are sample numbers for the steps of the catalog, not of an approved draft.
@@ -57,9 +64,15 @@ type Cookies = Parameters<typeof requirePermission>[0];
 const courseOf = (code: string) => catalog.find((c) => c.code === code)!;
 const freeId = (code: string) => courseOf(code).syllabus[0]!.steps[0]!.id;
 
+/** A draft stored before quizzes had a time limit has none. */
+const withRules = <T extends { rules: StoredCourse["rules"] }>(course: T): T => ({
+  ...course,
+  rules: { ...course.rules, quizMinutes: course.rules.quizMinutes ?? null },
+});
+
 /** A trainer account is linked to its TRN- profile by name, as in trainer.ts. */
 async function visibleTo(me: Me) {
-  const all = await studioStore.read();
+  const all = (await studioStore.read()).map(withRules);
   if (me.role !== "trainer") return { all, mine: all };
   const id = (await readTrainers()).find((t) => t.name === me.name)?.id;
   return { all, mine: all.filter((c) => id && courseOf(c.code).trainer.id === id) };
@@ -75,6 +88,7 @@ function summary(me: Me, stored: StoredCourse) {
     trainer,
     state,
     ...numbers[code]!,
+    averageQuizPercent: averageOf(results(code).quizzes),
     submitted,
     sentBack,
     version,
@@ -160,6 +174,7 @@ const draftBody = z.object({
     watchedPercent: z.union([z.literal(80), z.literal(90), z.literal(100)]),
     passPercent: z.union([z.literal(60), z.literal(70), z.literal(80)]),
     triesPerDay: z.union([z.literal(1), z.literal(3), z.null()]),
+    quizMinutes: z.union([z.literal(10), z.literal(20), z.literal(30), z.null()]),
     approveCertificates: z.boolean(),
   }),
 });
@@ -226,6 +241,13 @@ function draftErrors(course: StoredCourse, draft: z.infer<typeof draftBody>) {
   return errors;
 }
 
+/** Mean over every try of these quizzes. Null without tries. */
+function averageOf(quizzes: CourseResults["quizzes"]) {
+  const attempts = quizzes.reduce((sum, q) => sum + q.attempts, 0);
+  const points = quizzes.reduce((sum, q) => sum + q.attempts * (q.averagePercent ?? 0), 0);
+  return attempts ? Math.round(points / attempts) : null;
+}
+
 function results(code: string): CourseResults {
   const course = courseOf(code);
   const { learners, finished } = numbers[code]!;
@@ -240,12 +262,17 @@ function results(code: string): CourseResults {
   const quizzes = all.flatMap((step, i) => {
     if (step.kind !== "quiz") return [];
     const n = all.slice(0, i).filter((s) => s.kind === "quiz").length;
+    const took = ai?.took[n] ?? done[i - 1]!;
+    const passedFirstTry = ai?.passedFirstTry[n] ?? Math.round(done[i]! * 0.8);
     return [
       {
         id: step.id,
         title: step.title,
-        took: ai?.took[n] ?? done[i - 1]!,
-        passedFirstTry: ai?.passedFirstTry[n] ?? Math.round(done[i]! * 0.8),
+        took,
+        // Sample: whoever did not pass at once tried one more time.
+        attempts: took + (took - passedFirstTry),
+        averagePercent: took ? Math.round(62 + (30 * passedFirstTry) / took) : null,
+        passedFirstTry,
         passed: done[i]!,
         mostMissed: ai?.mostMissed[n] ?? seedQuestion(code, step.id),
       },
@@ -271,6 +298,7 @@ function results(code: string): CourseResults {
     quizPassPercent: took
       ? Math.round((quizzes.reduce((sum, q) => sum + q.passed, 0) / took) * 100)
       : null,
+    averageDaysToFinish: finished ? daysToFinish[code]! : null,
     modules: course.syllabus.map((m) => ({
       title: m.title,
       steps: m.steps.map(({ id, kind, title, durationSeconds }) => ({
@@ -322,7 +350,7 @@ export const studioHandlers: RequestHandler[] = [
       const listed = summary(me, c);
       if (!listed.canReview) return { ...listed, changes: [] };
       const live = (await publishedVersion(c.code)) ?? originals.find((o) => o.code === c.code)!;
-      return { ...listed, changes: changesBetween(live, c) };
+      return { ...listed, changes: changesBetween(withRules(live), c) };
     });
     return HttpResponse.json({ courses: await Promise.all(courses) });
   }),

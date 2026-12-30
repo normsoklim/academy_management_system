@@ -3,7 +3,7 @@ import { catalog } from "@/features/learning/data";
 import type { AdminPaymentDetail, Quote } from "@/lib/api/phase2";
 
 import { accessChanges, accessId, type Extension } from "./access-changes";
-import { checkOrder } from "./checkout";
+import { checkOrder, settleDueOrders } from "./checkout";
 import {
   closeOrder,
   inReview,
@@ -34,7 +34,19 @@ async function settle(email: string) {
   for (const order of (await ordersStore.read()).filter(isMine(email)))
     if (!order.closed) await checkOrder(order);
 }
-export const settleLearning = (email: string) => oneAtATime(() => settle(email));
+
+export const settleLearning = async (email: string) => {
+  // Orders past their hold give their promotion use back. Never inside `oneAtATime`.
+  await settleDueOrders();
+  await oneAtATime(() => settle(email));
+};
+
+const appliedIds = (quote: Quote) =>
+  quote.discounts
+    .filter((d) => d.applied)
+    .map((d) => d.promotionId ?? d.source)
+    .sort()
+    .join();
 
 export type Bought = {
   code: string;
@@ -152,7 +164,7 @@ export function passAfter(before: string | null, { months, extensions, checking 
   return { end, open };
 }
 
-const oneLine = (
+export const oneLine = (
   kind: Kind,
   courseCode: string | null,
   title: string,
@@ -192,8 +204,7 @@ export type Purchase = {
   kind: Kind;
   courseCode: string | null;
   title: string;
-  priceCents: number;
-  member: { percent: number; amountCents: number } | null;
+  quote: Quote;
   /** Not for the pass. */
   accessPeriod?: Period;
   payBy: string;
@@ -204,13 +215,14 @@ export type Purchase = {
  * `offer` runs after the open payments were settled, and answers with an error when there is
  * nothing to buy.
  */
-export const learningOrder = (
+export const learningOrder = async (
   me: { id: string; name: string; email: string },
   kind: Kind,
   courseCode: string | null,
   offer: () => Promise<Purchase | Response>,
-): Promise<{ payToken: string | null; created: boolean } | Response> =>
-  oneAtATime(async () => {
+): Promise<{ payToken: string | null; created: boolean } | Response> => {
+  await settleDueOrders();
+  return oneAtATime(async () => {
     await settle(me.email);
     const [orders, payments] = await Promise.all([ordersStore.read(), paymentsStore.read()]);
     const mine = orders.filter(
@@ -224,17 +236,22 @@ export const learningOrder = (
           !o.closed && attempts(o).every((p) => p.status === "pending" || p.status === "expired"),
       );
     const same = open && { payToken: open.payToken, created: false };
-    if (open && attempts(open).length) return same!;
+    // A payment that ran out does not hold the old price: every page shows today's.
+    if (open && attempts(open).some((p) => p.status !== "expired")) return same!;
 
     const wanted = await offer();
     if (wanted instanceof Response) return wanted;
-    const { title, priceCents, member, accessPeriod, payBy } = wanted;
-    const quote = oneLine(kind, courseCode, title, priceCents, member);
+    const { title, quote, accessPeriod, payBy } = wanted;
     const samePeriod =
       open?.accessPeriod?.count === accessPeriod?.count &&
       open?.accessPeriod?.unit === accessPeriod?.unit;
-    if (open && open.quote.totalCents === quote.totalCents && samePeriod) return same!;
-    // Nobody started to pay the old offer, for example before joining the membership.
+    // The same total can come from another discount, which must then get the use.
+    const sameOffer =
+      open?.quote.totalCents === quote.totalCents &&
+      appliedIds(open.quote) === appliedIds(quote) &&
+      samePeriod;
+    if (sameOffer) return same!;
+    // Nobody is paying the old offer, for example from before joining the membership.
     if (open) await closeOrder(open.payToken);
     const prefix = kind === "learning_pass" ? "PASS" : "ONL";
     const count = orders.filter((o) => o.type === kind).length + 1;
@@ -259,3 +276,4 @@ export const learningOrder = (
     );
     return { payToken: null, created: true };
   });
+};

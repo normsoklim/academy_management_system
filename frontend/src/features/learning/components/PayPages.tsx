@@ -238,7 +238,12 @@ function Total({
               <dd>{price(quote.subtotalCents)}</dd>
             </div>
             <div className={cn(row, "text-[15px] text-lms-green")}>
-              <dt>{t("member")}</dt>
+              <dt>
+                {quote.discounts
+                  .filter((d) => d.applied)
+                  .map((d) => (d.source === "member" ? t("member") : d.name))
+                  .join(", ")}
+              </dt>
               <dd>−{price(quote.discountCents)}</dd>
             </div>
           </>

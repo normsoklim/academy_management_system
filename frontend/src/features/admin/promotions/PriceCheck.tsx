@@ -5,10 +5,12 @@ import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import { controlClass, ControlField } from "@/features/admin/courses/CourseParts";
+import { getStudioCourses, type StudioCourse } from "@/features/admin/online-courses/api";
 import { isoToLocalInput } from "@/features/admin/courses/schema";
 import { errorStatus } from "@/features/auth/components/FormParts";
 import { ApiError, getAdminCourses, type AdminCourse } from "@/lib/api/client";
 import { formatCents, type Quote } from "@/lib/api/phase2";
+import { features } from "@/lib/features";
 import { cn } from "@/lib/utils";
 
 import { simulatePrice } from "./api";
@@ -21,7 +23,9 @@ type Result = { key: string; quote: Quote | null; failure: Failure | null };
 export function PriceCheck({ version }: { version: number }) {
   const t = useTranslations("Admin.promotions.check");
   const tErrors = useTranslations("Admin.promotions.errors");
+  const tForm = useTranslations("Admin.promotions.form");
   const [courses, setCourses] = useState<AdminCourse[] | null>(null);
+  const [online, setOnline] = useState<StudioCourse[]>([]);
   const [coursesFailed, setCoursesFailed] = useState(false);
   const [courseAttempt, setCourseAttempt] = useState(0);
   const [attempt, setAttempt] = useState(0);
@@ -46,11 +50,12 @@ export function PriceCheck({ version }: { version: number }) {
 
   useEffect(() => {
     let active = true;
-    getAdminCourses().then(
-      (r) => {
+    Promise.all([getAdminCourses(), features.lms ? getStudioCourses() : { courses: [] }]).then(
+      ([r, studio]) => {
         if (!active) return;
         const open = r.courses.filter((c) => c.status === "published");
         setCourses(open);
+        setOnline(studio.courses);
         setCoursesFailed(false);
         setValue("courseCode", open[0]?.code ?? "");
       },
@@ -90,6 +95,8 @@ export function PriceCheck({ version }: { version: number }) {
   const applied = quote?.discounts.find((d) => d.applied);
   const largest = Math.max(1, ...(quote?.discounts.map((d) => d.amountCents) ?? []));
   const small = cn(controlClass, "h-10");
+  const isOnline = (code: string) => online.some((c) => c.code === code);
+  const onePerson = isOnline(values.courseCode);
 
   return (
     <section aria-labelledby="price-check">
@@ -112,13 +119,32 @@ export function PriceCheck({ version }: { version: number }) {
       <div className="flex flex-col gap-3">
         <ControlField id="pc-course" label={t("course")}>
           {() => (
-            <select id="pc-course" className={small} {...register("courseCode")}>
+            <select
+              id="pc-course"
+              className={small}
+              {...register("courseCode", {
+                onChange: (e) => {
+                  if (!isOnline(e.target.value)) return;
+                  setValue("attendeeCount", 1);
+                  setValue("freeCourseCode", "");
+                },
+              })}
+            >
               {courses ? null : <option value="">{t("loadingCourses")}</option>}
               {courses?.map((c) => (
                 <option key={c.id} value={c.code}>
                   {c.code} · {c.title}
                 </option>
               ))}
+              {online.length ? (
+                <optgroup label={tForm("onlineCourse")}>
+                  {online.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} · {c.title}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
             </select>
           )}
         </ControlField>
@@ -126,13 +152,19 @@ export function PriceCheck({ version }: { version: number }) {
           <input type="checkbox" className="size-4 accent-[#15803d]" {...register("asMember")} />
           {t("member")}
         </label>
-        <ControlField id="pc-count" label={t("attendees")} error={errorFor("attendeeCount")}>
+        <ControlField
+          id="pc-count"
+          label={t("attendees")}
+          hint={onePerson ? t("onlineOnePerson") : undefined}
+          error={errorFor("attendeeCount")}
+        >
           {(describedBy) => (
             <input
               id="pc-count"
               type="number"
               min={1}
-              className={small}
+              readOnly={onePerson}
+              className={cn(small, onePerson && "opacity-70")}
               aria-describedby={describedBy}
               aria-invalid={errorFor("attendeeCount") ? true : undefined}
               {...register("attendeeCount", { valueAsNumber: true })}

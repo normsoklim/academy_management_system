@@ -2,6 +2,17 @@
 
 Newest entry first. Use the handoff template in `AGENT.md`.
 
+## 2026-12-30 | Missing parts of the online LMS and a new lesson page (P3.2-06, P3.2-08, P3.3-01, P3.4-04, P3.4-09, P3.5-02, P3.5-03) | done on mocks
+
+- Branch: main.
+- Done: "Expires in N days" on My learning for the last 7 days. Quiz time limit per course, with the time left on screen and a button for each question. Average score, tries, completion rate and average time to finish for staff. Early bird and 50% off promotions lower online course prices. The lesson page has a new layout: lesson list on the left (can be closed), video with "Go to next item", files on the right; phones keep the tabs. The line about how much video counts as done is gone, as the user asked.
+- Not done: discount codes for online courses at checkout. The new layout has no transcript, notes or AI help: they are not in the contract.
+- Next step: agree the shared API rules with the backend (docs/backend-alignment.md), then T2.10.
+- Files touched: frontend/src/features/learning, frontend/src/features/admin/{online-courses,promotions}, frontend/src/mocks/phase2, frontend/src/messages, frontend/e2e/learning.spec.ts, docs/api-contract.md, PLAN-PHASES-2-4.md.
+- Checks: lint ✓, typecheck ✓, unit tests ✓ (864), all 100 browser tests ✓, builds with the LMS flag on and off ✓. Looked at in 375 and 1280 px, the lesson page also in 768, 1024 and 1440 px.
+- Blockers / questions: when the time runs out, the saved answers are handed in and the try counts. Is that right? The January early bird for AI and LAW now also lowers their online courses.
+- Requests for backend: review in the contract: quiz `minutes`, `secondsLeft` and `timedOut`; `promotion` on a library course; `averageQuizPercent`, `attempts`, `averagePercent`, `averageDaysToFinish`; and when an unpaid order takes today's price. Please also return the name of the promotion that set the price: the page now guesses it from the price, which can be wrong when two promotions give the same price.
+
 ## 2026-12-30 | Lesson player: skip icons and full screen (part of P3.3-01) | done on mocks
 
 - Branch: main.
