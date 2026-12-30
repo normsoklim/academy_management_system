@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AdminBatch, BatchDetail, BatchPage } from "@/features/admin/batches/api";
+import type { AdminBatch, BatchDetail, BatchPage } from "@/features/batches/api";
 import { features } from "@/lib/features";
 
 import { readCourses, writeCourses } from "../courses-store";
@@ -23,13 +23,13 @@ const ref = (n: number) => `ENR-2026-${String(n).padStart(6, "0")}`;
 const at = (day: string, time: string) => `${day}T${time}:00+07:00`;
 
 const api = (method: string, path: string, body?: unknown) =>
-  callApi<Record<string, unknown>>("coordinator", method, `/admin/batches${path}`, body);
+  callApi<Record<string, unknown>>("coordinator", method, `/batches${path}`, body);
 const detail = async (batch: string) =>
   (await api("GET", `/${batch}`)).body as unknown as BatchDetail;
 const setStatus = (batch: string, status: string, reason?: string) =>
   api("POST", `/${batch}/status`, { status, reason });
 const move = (n: number, batchId: string) =>
-  callApi("coordinator", "POST", `/admin/registrations/${ref(n)}/move`, { batchId });
+  callApi("coordinator", "POST", `/registrations/${ref(n)}/move`, { batchId });
 
 const input = (b: AdminBatch, change: object = {}) => ({
   startsAt: b.startsAt,
@@ -80,11 +80,11 @@ describe("batch mocks", () => {
       ["student", 403],
       [null, 401],
     ] as const) {
-      expect((await callApi(as, "GET", "/admin/batches")).status).toBe(status);
+      expect((await callApi(as, "GET", "/batches")).status).toBe(status);
     }
-    const write = await callApi("trainer", "POST", `/admin/batches/${OPEN}/status`, {});
+    const write = await callApi("trainer", "POST", `/batches/${OPEN}/status`, {});
     expect(write.status).toBe(403);
-    expect((await callApi("finance", "POST", `/admin/registrations/x/move`, {})).status).toBe(403);
+    expect((await callApi("finance", "POST", `/registrations/x/move`, {})).status).toBe(403);
     expect((await api("GET", "/nope")).body).toEqual({ code: "batch_not_found" });
   });
 

@@ -9,9 +9,9 @@ const sent = (filters: AuditFilters) =>
 
 export const getAuditPage = (filters: AuditFilters, page: number, pageSize: number) =>
   apiFetch<{ entries: AuditEntry[]; total: number }>(
-    `/admin/audit-log${queryString({ ...sent(filters), page, pageSize })}`,
+    `/audit-logs${queryString({ ...sent(filters), page, pageSize })}`,
   );
 
 /** Every entry the filters allow, for the export. */
 export const getAuditLog = (filters: AuditFilters) =>
-  fetchAllPages<AuditEntry>("/admin/audit-log", "entries", sent(filters));
+  fetchAllPages<AuditEntry>("/audit-logs", "entries", sent(filters));

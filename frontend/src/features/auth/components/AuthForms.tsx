@@ -137,11 +137,14 @@ export function LoginForm() {
   async function onSubmit(values: LoginInput) {
     setFailure(null);
     try {
-      await login(values);
+      const { user } = await login(values);
       // So the page that opens next starts with the right look.
       if (features.membership && !staffLogin) await noteMembership();
+      // A Super Admin goes straight to the admin dashboard.
+      const destination =
+        user.role === "superadmin" ? `/${locale}/admin` : next ?? `/${locale}`;
       // Full load so the header and server pages see the new session cookie.
-      window.location.assign(next ?? `/${locale}`);
+      window.location.assign(destination);
     } catch (e) {
       if (!applyFieldErrors(e, setError)) setFailure(errorStatus(e));
     }

@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { defaultSession } from "@/features/admin/trainer-portal/AttendanceSection";
-import type { AttendanceReport } from "@/features/admin/reports/api";
+import { defaultSession } from "@/features/trainer-portal/AttendanceSection";
+import type { AttendanceReport } from "@/features/reports/api";
 import type {
   Assessments,
   Attendance,
   BatchAttendance,
   TrainerBatch,
-} from "@/features/admin/trainer-portal/api";
-import { resultsFormSchema } from "@/features/admin/trainer-portal/schema";
+} from "@/features/trainer-portal/api";
+import { resultsFormSchema } from "@/features/trainer-portal/schema";
 
 import { seedTrainerBatches, trainerStore } from "./batches-store";
 import { auditStore } from "./store";
@@ -21,8 +21,8 @@ const [done, running, upcoming, other] = seedTrainerBatches as [
   (typeof seedTrainerBatches)[number],
 ];
 const attendance = (b: typeof done, i = 0) =>
-  `/admin/batches/${b.id}/sessions/${b.sessions[i]!.id}/attendance`;
-const assessments = (b: typeof done) => `/admin/batches/${b.id}/assessments`;
+  `/batches/${b.id}/sessions/${b.sessions[i]!.id}/attendance`;
+const assessments = (b: typeof done) => `/batches/${b.id}/assessments`;
 const marks = { marks: [{ reference: "ENR-2026-000011", status: "late" }] };
 
 beforeEach(() => {
@@ -134,9 +134,9 @@ describe("trainer mocks", () => {
 
 describe("attendance reports", () => {
   const batch = (b: typeof done, as: "coordinator" | "trainer" = "coordinator") =>
-    callApi<BatchAttendance>(as, "GET", `/admin/batches/${b.id}/attendance`);
+    callApi<BatchAttendance>(as, "GET", `/batches/${b.id}/attendance`);
   const report = (query = "") =>
-    callApi<AttendanceReport>("admin", "GET", `/admin/reports/attendance${query}`);
+    callApi<AttendanceReport>("admin", "GET", `/reports/students/overview${query}`);
 
   it("counts present and late, over ended sessions only", async () => {
     const { body } = await batch(running);
@@ -179,7 +179,7 @@ describe("attendance reports", () => {
   it("leaves out cancelled batches and refuses other roles", async () => {
     await trainerStore.write([{ ...running, decision: "cancelled" }]);
     expect((await report()).body.byBatch).toEqual([]);
-    for (const path of [`/admin/batches/${running.id}/attendance`, "/admin/reports/attendance"]) {
+    for (const path of [`/batches/${running.id}/attendance`, "/reports/students/overview"]) {
       for (const as of ["trainer", "finance", "student", null] as const)
         expect((await callApi(as, "GET", path)).status).toBe(as ? 403 : 401);
     }

@@ -87,7 +87,7 @@ const schemaErrors = (issues: { path: PropertyKey[]; message: string }[]) => {
 };
 
 export const paymentsHandlers: RequestHandler[] = [
-  http.get("/api/admin/payments", async ({ request, cookies }) => {
+  http.get("/api/payments", async ({ request, cookies }) => {
     await delay(300);
     const me = await requirePermission(cookies, "finance.view");
     if (me instanceof Response) return me;
@@ -136,7 +136,7 @@ export const paymentsHandlers: RequestHandler[] = [
     return HttpResponse.json({ payments: items.map(summary), ...page, statusCounts });
   }),
 
-  http.get("/api/admin/payments/:id", async ({ params, cookies }) => {
+  http.get("/api/payments/:id", async ({ params, cookies }) => {
     await delay(300);
     const me = await requirePermission(cookies, "finance.view");
     if (me instanceof Response) return me;
@@ -144,7 +144,7 @@ export const paymentsHandlers: RequestHandler[] = [
     return payment ? HttpResponse.json({ payment }) : notFound();
   }),
 
-  http.post("/api/admin/payments/:id/verify", async ({ params, request, cookies }) => {
+  http.post("/api/payments/:id/verify", async ({ params, request, cookies }) => {
     const me = await requirePermission(cookies, "finance.manage");
     if (me instanceof Response) return me;
     const sent = await request.json().catch(() => null);
@@ -270,7 +270,7 @@ export const paymentsHandlers: RequestHandler[] = [
     });
   }),
 
-  http.post("/api/admin/payments/:id/refunds", async ({ params, request, cookies }) => {
+  http.post("/api/payments/:id/refunds", async ({ params, request, cookies }) => {
     const me = await requirePermission(cookies, "finance.manage");
     if (me instanceof Response) return me;
     const key = request.headers.get("Idempotency-Key") ?? "";

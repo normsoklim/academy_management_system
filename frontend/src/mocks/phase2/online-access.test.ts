@@ -113,7 +113,7 @@ async function buy(path: string) {
   return paid.body.order;
 }
 const remove = (what: string) =>
-  callApi("admin", "POST", `/admin/course-access/empty@example.com:${what}/remove`, {
+  callApi("admin", "POST", `/course-access/empty@example.com:${what}/remove`, {
     reason: "Test",
   });
 
@@ -128,7 +128,7 @@ const lose: [string, string, (order: CheckoutOrder) => unknown][] = [
       const { status } = await callApi(
         "finance",
         "POST",
-        `/admin/payments/${order.payment!.id}/refunds`,
+        `/payments/${order.payment!.id}/refunds`,
         {
           amountCents: order.quote.totalCents,
           reason: "Asked",
@@ -372,7 +372,7 @@ describe("the certificate PDF", () => {
     const issued = await callApi<{ certificates: { number: string }[] }>(
       "admin",
       "POST",
-      "/admin/certificates",
+      "/certificates",
       { references: ["CMP-2026-000002"] },
     );
     const { number } = issued.body.certificates[0]!;

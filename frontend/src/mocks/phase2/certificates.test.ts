@@ -4,7 +4,7 @@ import type {
   AdminCertificate,
   CertificateCandidate,
   CertificateReport,
-} from "@/features/admin/certificates/api";
+} from "@/features/certificates/api";
 
 import { seedTrainerBatches, trainerStore } from "./batches-store";
 import { isEligibleForCertificate } from "./certificates";
@@ -20,14 +20,14 @@ const issue = (references: string[], as: "admin" | "coordinator" = "admin") =>
   callApi<{ certificates: AdminCertificate[]; code?: string; references?: string[] }>(
     as,
     "POST",
-    "/admin/certificates",
+    "/certificates",
     { references },
   );
 const revoke = (number: string, reason = "Wrong name") =>
   callApi<{ certificate: AdminCertificate; code?: string; errors?: object }>(
     "admin",
     "POST",
-    `/admin/certificates/${number}/revoke`,
+    `/certificates/${number}/revoke`,
     { reason },
   );
 const candidates = async () =>
@@ -35,7 +35,7 @@ const candidates = async () =>
     await callApi<{ candidates: CertificateCandidate[] }>(
       "admin",
       "GET",
-      "/admin/certificates/candidates",
+      "/certificates/candidates",
     )
   ).body.candidates.map((c) => c.reference);
 
@@ -47,12 +47,12 @@ describe("certificate mocks", () => {
     ["finance", 403, 403, 403],
     ["coordinator", 200, 403, 200],
   ] as const)("limits %s", async (role, read, write, file) => {
-    for (const path of ["/admin/certificates", "/admin/certificates/candidates"])
+    for (const path of ["/certificates", "/certificates/candidates"])
       expect((await callApi(role, "GET", path)).status).toBe(read);
-    expect((await callApi(role, "GET", "/admin/reports/certificates")).status).toBe(read);
+    expect((await callApi(role, "GET", "/reports/certificates")).status).toBe(read);
     const body = { references: [eligible] };
-    expect((await callApi(role, "POST", "/admin/certificates", body)).status).toBe(write);
-    const revokePath = "/admin/certificates/CERT-2026-00029/revoke";
+    expect((await callApi(role, "POST", "/certificates", body)).status).toBe(write);
+    const revokePath = "/certificates/CERT-2026-00029/revoke";
     expect((await callApi(role, "POST", revokePath, { reason: "x" })).status).toBe(write);
     // CERT-2026-00038 belongs to another student than the signed-in one.
     expect((await callApi(role, "GET", "/certificates/CERT-2026-00038/pdf")).status).toBe(file);
@@ -71,7 +71,7 @@ describe("certificate mocks", () => {
     const ready = await callApi<{ total: number }>(
       "admin",
       "GET",
-      "/admin/certificates/candidates?eligible=true",
+      "/certificates/candidates?eligible=true",
     );
     expect(ready.body.total).toBe(4);
     expect((await issue([eligible])).body.certificates[0].number).toBe("CERT-2026-00039");
@@ -113,13 +113,13 @@ describe("certificate mocks", () => {
     const list = await callApi<{ total: number; statusCounts: object }>(
       "admin",
       "GET",
-      "/admin/certificates?status=revoked&from=2026-12-21&to=2026-12-21",
+      "/certificates?status=revoked&from=2026-12-21&to=2026-12-21",
     );
     expect(list.body).toMatchObject({ total: 1, statusCounts: { valid: 6, revoked: 1 } });
     const report = await callApi<CertificateReport>(
       "admin",
       "GET",
-      "/admin/reports/certificates?from=2026-12-01&to=2026-12-31",
+      "/reports/certificates?from=2026-12-01&to=2026-12-31",
     );
     expect(report.body.summary).toEqual({
       issued: 7,
@@ -133,7 +133,7 @@ describe("certificate mocks", () => {
 const verify = <T = Record<string, unknown>>(path: string) =>
   callApi<T>(null, "GET", `/verify/${path}`);
 type Mine = { certificates: { number: string; verificationUrl: string }[]; total: number };
-const mine = () => callApi<Mine>("student", "GET", "/me/certificates");
+const mine = () => callApi<Mine>("student", "GET", "/certificates/my-certificates");
 
 describe("eligibility", () => {
   const base = {
@@ -191,9 +191,9 @@ describe("eligibility", () => {
 
 describe("verification and own certificates", () => {
   it("shows a student only their own, with the verification link", async () => {
-    expect((await callApi(null, "GET", "/me/certificates")).status).toBe(401);
+    expect((await callApi(null, "GET", "/certificates/my-certificates")).status).toBe(401);
     for (const role of ["trainer", "coordinator", "finance", "admin"] as const)
-      expect((await callApi(role, "GET", "/me/certificates")).status).toBe(403);
+      expect((await callApi(role, "GET", "/certificates/my-certificates")).status).toBe(403);
     const { body } = await mine();
     expect(body).toMatchObject({ total: 1, page: 1 });
     expect(body.certificates[0].number).toBe("CERT-2026-00029");
@@ -226,9 +226,9 @@ describe("verification and own certificates", () => {
     expect((await verify(token)).status).toBe(200);
     const answers = [
       issued.body,
-      (await callApi("admin", "GET", "/admin/certificates")).body,
-      (await callApi("admin", "GET", "/admin/certificates/candidates")).body,
-      (await callApi("admin", "GET", "/admin/reports/certificates")).body,
+      (await callApi("admin", "GET", "/certificates")).body,
+      (await callApi("admin", "GET", "/certificates/candidates")).body,
+      (await callApi("admin", "GET", "/reports/certificates")).body,
       (await revoke(number)).body,
     ];
     for (const secret of ['"token"', token, "demo-CERT"])
@@ -254,7 +254,7 @@ describe("verification and own certificates", () => {
       const report = await callApi<CertificateReport>(
         "admin",
         "GET",
-        "/admin/reports/certificates",
+        "/reports/certificates",
       );
       const { lookupsByToken, lookupsByNumber } = report.body.summary;
       return [lookupsByToken, lookupsByNumber];

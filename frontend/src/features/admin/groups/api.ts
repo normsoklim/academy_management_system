@@ -43,7 +43,7 @@ export type GroupDetailData = {
   paymentId: string | null;
 };
 
-const BASE = "/admin/group-registrations";
+const BASE = "/group-registrations";
 const path = (id: string) => `${BASE}/${encodeURIComponent(id)}`;
 
 export const getGroups = (course: string) =>

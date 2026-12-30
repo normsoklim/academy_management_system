@@ -72,7 +72,7 @@ export type PromoCodeInput = z.output<typeof promoCodeSchema>;
 /** "$5" or "$4.50". */
 export const usd = (cents: number) => formatCents(cents).replace(/\.00$/, "");
 
-const PATH = "/admin/promo-codes";
+const PATH = "/promo-codes";
 export const getPromoCodes = () => apiFetch<PromoCodeList>(PATH);
 export const createPromoCode = (input: PromoCodeInput) =>
   apiFetch<{ promoCode: PromoCode }>(PATH, { method: "POST", body: JSON.stringify(input) });

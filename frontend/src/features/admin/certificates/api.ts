@@ -64,28 +64,28 @@ export type CertificateReport = {
 };
 
 export const getCertificates = () =>
-  fetchAllPages<AdminCertificate>("/admin/certificates", "certificates");
+  fetchAllPages<AdminCertificate>("/certificates", "certificates");
 
 export const getCandidates = () =>
-  fetchAllPages<CertificateCandidate>("/admin/certificates/candidates", "candidates", {
+  fetchAllPages<CertificateCandidate>("/certificates/candidates", "candidates", {
     eligible: "true",
   });
 
 export const getCertificateReport = (
   filters: { from?: string; to?: string; category?: string; groupBy?: string } = {},
-) => apiFetch<CertificateReport>(`/admin/reports/certificates${queryString(filters)}`);
+) => apiFetch<CertificateReport>(`/reports/certificates${queryString(filters)}`);
 
 export const issueCertificates = (references: string[]) =>
-  apiFetch<{ certificates: AdminCertificate[] }>("/admin/certificates", {
+  apiFetch<{ certificates: AdminCertificate[] }>("/certificates", {
     method: "POST",
     body: JSON.stringify({ references }),
   });
 
-export const revokeCertificate = (number: string, reason: string) =>
+export const revokeCertificate = (id: string, reason: string) =>
   apiFetch<{ certificate: AdminCertificate }>(
-    `/admin/certificates/${encodeURIComponent(number)}/revoke`,
+    `/certificates/${encodeURIComponent(id)}/revoke`,
     { method: "POST", body: JSON.stringify({ reason }) },
   );
 
-export const getCertificatePdf = async (number: string) =>
-  (await fetchFile(`/certificates/${encodeURIComponent(number)}/pdf`)).blob;
+export const getCertificatePdf = async (id: string) =>
+  (await fetchFile(`/certificates/${encodeURIComponent(id)}/pdf`)).blob;

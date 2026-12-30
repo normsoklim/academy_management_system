@@ -299,7 +299,7 @@ const json = async (request: Request) =>
   ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
 
 export const studioHandlers: RequestHandler[] = [
-  http.get("/api/admin/online-courses", async ({ cookies }) => {
+  http.get("/api/online-courses", async ({ cookies }) => {
     const me = await requirePermission(cookies, "online.edit");
     if (me instanceof Response) return me;
     const { mine } = await visibleTo(me);
@@ -312,19 +312,19 @@ export const studioHandlers: RequestHandler[] = [
     return HttpResponse.json({ courses: await Promise.all(courses) });
   }),
 
-  http.get("/api/admin/online-courses/:code", async ({ cookies, params }) => {
+  http.get("/api/online-courses/:code", async ({ cookies, params }) => {
     const ctx = await found(cookies, params.code, "online.edit");
     if (ctx instanceof Response) return ctx;
     return HttpResponse.json({ course: detail(ctx.me, ctx.course) });
   }),
 
-  http.get("/api/admin/online-courses/:code/results", async ({ cookies, params }) => {
+  http.get("/api/online-courses/:code/results", async ({ cookies, params }) => {
     const ctx = await found(cookies, params.code, "online.edit");
     if (ctx instanceof Response) return ctx;
     return HttpResponse.json({ results: results(ctx.course.code) });
   }),
 
-  http.put("/api/admin/online-courses/:code/draft", ({ cookies, params, request }) =>
+  http.put("/api/online-courses/:code/draft", ({ cookies, params, request }) =>
     oneAtATime(async () => {
       const ctx = await found(cookies, params.code, "online.edit");
       if (ctx instanceof Response) return ctx;
@@ -378,7 +378,7 @@ export const studioHandlers: RequestHandler[] = [
     }),
   ),
 
-  http.post("/api/admin/online-courses/:code/videos", ({ cookies, params, request }) =>
+  http.post("/api/online-courses/:code/videos", ({ cookies, params, request }) =>
     oneAtATime(async () => {
       const ctx = await found(cookies, params.code, "online.edit");
       if (ctx instanceof Response) return ctx;
@@ -431,7 +431,7 @@ export const studioHandlers: RequestHandler[] = [
     }),
   ),
 
-  http.post("/api/admin/online-courses/:code/files", ({ cookies, params, request }) =>
+  http.post("/api/online-courses/:code/files", ({ cookies, params, request }) =>
     oneAtATime(async () => {
       const ctx = await found(cookies, params.code, "online.edit");
       if (ctx instanceof Response) return ctx;
@@ -472,7 +472,7 @@ export const studioHandlers: RequestHandler[] = [
     }),
   ),
 
-  http.get("/api/admin/online-courses/:code/files/:fileId", async ({ cookies, params }) => {
+  http.get("/api/online-courses/:code/files/:fileId", async ({ cookies, params }) => {
     const ctx = await found(cookies, params.code, "online.edit");
     if (ctx instanceof Response) return ctx;
     const file = ctx.course.modules
@@ -483,7 +483,7 @@ export const studioHandlers: RequestHandler[] = [
       : problem(404, "file_not_found");
   }),
 
-  http.post("/api/admin/online-courses/:code/submit", ({ cookies, params, request }) =>
+  http.post("/api/online-courses/:code/submit", ({ cookies, params, request }) =>
     oneAtATime(async () => {
       const ctx = await found(cookies, params.code, "online.edit");
       if (ctx instanceof Response) return ctx;
@@ -510,7 +510,7 @@ export const studioHandlers: RequestHandler[] = [
     }),
   ),
 
-  http.post("/api/admin/online-courses/:code/review", ({ cookies, params, request }) =>
+  http.post("/api/online-courses/:code/review", ({ cookies, params, request }) =>
     oneAtATime(async () => {
       const ctx = await found(cookies, params.code, "online.review");
       if (ctx instanceof Response) return ctx;

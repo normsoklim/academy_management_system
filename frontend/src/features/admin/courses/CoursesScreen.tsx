@@ -127,7 +127,7 @@ export function CoursesScreen() {
     );
   }, []);
 
-  const courses = useMemo(() => (state.status === "ready" ? state.courses : []), [state]);
+  const courses = useMemo(() => (state.status === "ready" ? state.courses ?? [] : []), [state]);
   const catalog = useMemo(() => toCatalog(courses, seats), [courses, seats]);
   const matching = useMemo(
     () =>

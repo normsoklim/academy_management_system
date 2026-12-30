@@ -32,7 +32,7 @@ afterEach(() => {
 
 async function call(as: StaffRole, method: "POST" | "DELETE", target: StaffRole) {
   const { handlers } = await import("./handlers");
-  const url = `http://localhost/api/admin/users${method === "DELETE" ? `/usr-${target}` : ""}`;
+  const url = `http://localhost/api/users${method === "DELETE" ? `/usr-${target}` : ""}`;
   const input = { email: "new@example.com", role: target };
   const response = await getResponse(
     handlers,

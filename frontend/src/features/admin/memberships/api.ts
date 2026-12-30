@@ -45,14 +45,14 @@ export type MembershipReport = {
 };
 
 export const getAllMemberships = () =>
-  fetchAllPages<AdminMembership>("/admin/memberships", "memberships");
+  fetchAllPages<AdminMembership>("/memberships", "memberships");
 
 export const getMembershipReport = (filters: { from?: string; to?: string; groupBy?: string }) =>
-  apiFetch<MembershipReport>(`/admin/reports/memberships${queryString(filters)}`);
+  apiFetch<MembershipReport>(`/reports/memberships${queryString(filters)}`);
 
 const post = (id: string, action: "cancel" | "resume" | "reminder", body?: object) =>
   apiFetch<{ membership: AdminMembership }>(
-    `/admin/memberships/${encodeURIComponent(id)}/${action}`,
+    `/memberships/${encodeURIComponent(id)}/${action}`,
     { method: "POST", body: body && JSON.stringify(body) },
   );
 export const cancelMembership = (id: string, body: { reason: string }) => post(id, "cancel", body);

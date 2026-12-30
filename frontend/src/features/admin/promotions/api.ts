@@ -13,13 +13,13 @@ export type Promotion = PromotionInput & {
   updatedAt: string;
 };
 
-const path = (id: string) => `/admin/promotions/${encodeURIComponent(id)}`;
+const path = (id: string) => `/promotions/${encodeURIComponent(id)}`;
 type One = { promotion: Promotion };
 
-export const getPromotions = () => apiFetch<{ promotions: Promotion[] }>("/admin/promotions");
+export const getPromotions = () => apiFetch<{ promotions: Promotion[] }>("/promotions");
 export const getPromotion = (id: string) => apiFetch<One>(path(id));
 export const createPromotion = (input: PromotionInput) =>
-  apiFetch<One>("/admin/promotions", { method: "POST", body: JSON.stringify(input) });
+  apiFetch<One>("/promotions", { method: "POST", body: JSON.stringify(input) });
 export const updatePromotion = (id: string, input: PromotionInput) =>
   apiFetch<One>(path(id), { method: "PATCH", body: JSON.stringify(input) });
 /** PATCH replaces the whole input; parsing drops the read-only fields. */
@@ -27,7 +27,7 @@ export const setPromotionEnabled = (promotion: Promotion, enabled: boolean) =>
   updatePromotion(promotion.id, promotionSchema.parse({ ...promotion, enabled }));
 export const deletePromotion = (id: string) => apiFetch<null>(path(id), { method: "DELETE" });
 export const simulatePrice = (input: z.output<typeof simulateSchema>) =>
-  apiFetch<{ quote: Quote }>("/admin/promotions/simulate", {
+  apiFetch<{ quote: Quote }>("/promotions/simulate", {
     method: "POST",
     body: JSON.stringify(input),
   });

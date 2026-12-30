@@ -354,7 +354,7 @@ async function countLookup(by: "token" | "number") {
 }
 
 export const certificatesHandlers: RequestHandler[] = [
-  http.get("/api/me/certificates", async ({ cookies, request }) => {
+  http.get("/api/certificates/my-certificates", async ({ cookies, request }) => {
     await delay(300);
     if (!(await hasActiveSession(cookies))) return unauthorized();
     const me = await mockUser(sessionEmail(cookies));
@@ -410,7 +410,7 @@ export const certificatesHandlers: RequestHandler[] = [
     });
   }),
 
-  http.get("/api/admin/certificates/candidates", async ({ cookies, request }) => {
+  http.get("/api/certificates/candidates", async ({ cookies, request }) => {
     await delay(300);
     const me = await requirePermission(cookies, "certificates.view");
     if (me instanceof Response) return me;
@@ -436,7 +436,7 @@ export const certificatesHandlers: RequestHandler[] = [
     return HttpResponse.json({ candidates: items, ...page });
   }),
 
-  http.post("/api/admin/certificates", async ({ cookies, request }) => {
+  http.post("/api/certificates", async ({ cookies, request }) => {
     const me = await requirePermission(cookies, "certificates.manage");
     if (me instanceof Response) return me;
     const parsed = issueSchema.safeParse(await request.json().catch(() => null));
@@ -457,7 +457,7 @@ export const certificatesHandlers: RequestHandler[] = [
     });
   }),
 
-  http.get("/api/admin/certificates", async ({ cookies, request }) => {
+  http.get("/api/certificates", async ({ cookies, request }) => {
     await delay(300);
     const me = await requirePermission(cookies, "certificates.view");
     if (me instanceof Response) return me;
@@ -484,7 +484,7 @@ export const certificatesHandlers: RequestHandler[] = [
     return HttpResponse.json({ certificates: items.map(withoutToken), ...page, statusCounts });
   }),
 
-  http.post("/api/admin/certificates/:number/revoke", async ({ cookies, request, params }) => {
+  http.post("/api/certificates/:id/revoke", async ({ cookies, request, params }) => {
     const me = await requirePermission(cookies, "certificates.manage");
     if (me instanceof Response) return me;
     const parsed = revokeSchema.safeParse(await request.json().catch(() => null));
@@ -560,7 +560,7 @@ export const certificatesHandlers: RequestHandler[] = [
     });
   }),
 
-  http.get("/api/admin/reports/certificates", async ({ cookies, request }) => {
+  http.get("/api/reports/certificates", async ({ cookies, request }) => {
     await delay(300);
     const me = await requirePermission(cookies, "certificates.view");
     if (me instanceof Response) return me;

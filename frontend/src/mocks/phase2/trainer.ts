@@ -97,8 +97,8 @@ const assessmentsOf = (b: BatchView): Assessments => ({
   rows: sorted(b).map((r) => ({ ...r, result: b.record.results[r.reference] ?? null })),
 });
 
-const ATTENDANCE = "/api/admin/batches/:id/sessions/:sessionId/attendance";
-const ASSESSMENTS = "/api/admin/batches/:id/assessments";
+const ATTENDANCE = "/api/batches/:id/sessions/:sessionId/attendance";
+const ASSESSMENTS = "/api/batches/:id/assessments";
 
 export const trainerHandlers = [
   http.get("/api/trainer/batches", async ({ cookies }) => {
@@ -163,7 +163,7 @@ export const trainerHandlers = [
     return HttpResponse.json(attendanceOf(b, session));
   }),
 
-  http.get("/api/admin/batches/:id/attendance", async ({ cookies, params }) => {
+  http.get("/api/batches/:id/attendance", async ({ cookies, params }) => {
     const me = await requirePermission(cookies, "batches.manage");
     if (me instanceof Response) return me;
     await delay(300);
@@ -195,7 +195,7 @@ export const trainerHandlers = [
     return HttpResponse.json(body);
   }),
 
-  http.get("/api/admin/reports/attendance", async ({ cookies, request }) => {
+  http.get("/api/reports/students/overview", async ({ cookies, request }) => {
     const me = await requirePermission(cookies, "batches.manage");
     if (me instanceof Response) return me;
     await delay(300);

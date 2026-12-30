@@ -21,4 +21,4 @@ export type MyCertificatesPage = {
 };
 
 export const getMyCertificates = (query: { page?: number; pageSize?: number }) =>
-  apiFetch<MyCertificatesPage>(`/me/certificates${queryString(query)}`);
+  apiFetch<MyCertificatesPage>(`/certificates/my-certificates${queryString(query)}`);

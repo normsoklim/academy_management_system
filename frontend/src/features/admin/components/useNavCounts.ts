@@ -34,9 +34,10 @@ export function useNavCounts(role: Role): Counts {
       if (features.payments && can(role, "finance.view")) {
         jobs.push([
           "payments",
-          apiFetch<{ total: number }>(
-            "/admin/payments?pageSize=1&status=pending_verification&status=under_review",
-          ).then((r) => r.total),
+          Promise.all([
+            apiFetch<{ data: unknown[]; pagination: { total: number } }>("/payments?limit=1&status=pending"),
+            apiFetch<{ data: unknown[]; pagination: { total: number } }>("/payments?limit=1&status=processing"),
+          ]).then(([r1, r2]) => (r1.pagination.total || 0) + (r2.pagination.total || 0)),
         ]);
       }
       const results = await Promise.allSettled(jobs.map(([, job]) => job));

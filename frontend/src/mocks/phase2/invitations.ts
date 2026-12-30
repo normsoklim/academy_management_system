@@ -43,7 +43,7 @@ export async function cancelInvitation(trainerId: string) {
 const activeTrainers = async () => (await readTrainers()).filter((t) => !t.deleted);
 
 export const invitationsHandlers = [
-  http.get("/api/admin/trainer-accounts", async ({ cookies }) => {
+  http.get("/api/trainer-accounts", async ({ cookies }) => {
     const me = await requirePermission(cookies, "accounts.manage");
     if (me instanceof Response) return me;
     await delay(250);
@@ -64,7 +64,7 @@ export const invitationsHandlers = [
       });
     return HttpResponse.json({ accounts });
   }),
-  http.post("/api/admin/trainers/:id/invitation", async ({ params, request, cookies }) => {
+  http.post("/api/trainers/:id/invitation", async ({ params, request, cookies }) => {
     const me = await requirePermission(cookies, "accounts.manage");
     if (me instanceof Response) return me;
     const bad = await invalid(inviteSchema, request.clone());

@@ -159,7 +159,7 @@ async function readInput(request: Request, saved?: StoredPromotion) {
 export const promotionsHandlers: RequestHandler[] = [
   ...promoCodeHandlers,
 
-  http.get("/api/admin/promotions", async ({ cookies }) => {
+  http.get("/api/promotions", async ({ cookies }) => {
     await delay(300);
     const me = await requirePermission(cookies, "promotions.manage");
     if (me instanceof Response) return me;
@@ -167,7 +167,7 @@ export const promotionsHandlers: RequestHandler[] = [
     return HttpResponse.json({ promotions: all.filter((p) => !p.deletedAt).map(view) });
   }),
 
-  http.get("/api/admin/promotions/:id", async ({ params, cookies }) => {
+  http.get("/api/promotions/:id", async ({ params, cookies }) => {
     await delay(300);
     const me = await requirePermission(cookies, "promotions.manage");
     if (me instanceof Response) return me;
@@ -175,7 +175,7 @@ export const promotionsHandlers: RequestHandler[] = [
     return found ? HttpResponse.json({ promotion: view(found) }) : notFound();
   }),
 
-  http.post("/api/admin/promotions/simulate", async ({ request, cookies }) => {
+  http.post("/api/promotions/simulate", async ({ request, cookies }) => {
     const me = await requirePermission(cookies, "promotions.manage");
     if (me instanceof Response) return me;
     const bad = await invalid(simulateSchema, request.clone());
@@ -196,7 +196,7 @@ export const promotionsHandlers: RequestHandler[] = [
     return quote === "quote_required" ? problem(409, quote) : HttpResponse.json({ quote });
   }),
 
-  http.post("/api/admin/promotions", async ({ request, cookies }) => {
+  http.post("/api/promotions", async ({ request, cookies }) => {
     const me = await requirePermission(cookies, "promotions.manage");
     if (me instanceof Response) return me;
     const input = await readInput(request);
@@ -215,7 +215,7 @@ export const promotionsHandlers: RequestHandler[] = [
     return HttpResponse.json({ promotion: view(created) }, { status: 201 });
   }),
 
-  http.patch("/api/admin/promotions/:id", async ({ params, request, cookies }) => {
+  http.patch("/api/promotions/:id", async ({ params, request, cookies }) => {
     const me = await requirePermission(cookies, "promotions.manage");
     if (me instanceof Response) return me;
     const all = await promotionsStore.read();
@@ -242,7 +242,7 @@ export const promotionsHandlers: RequestHandler[] = [
     return HttpResponse.json({ promotion: view(counted) });
   }),
 
-  http.delete("/api/admin/promotions/:id", async ({ params, cookies }) => {
+  http.delete("/api/promotions/:id", async ({ params, cookies }) => {
     const me = await requirePermission(cookies, "promotions.manage");
     if (me instanceof Response) return me;
     const all = await promotionsStore.read();

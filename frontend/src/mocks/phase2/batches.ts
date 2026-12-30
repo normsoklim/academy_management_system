@@ -165,7 +165,7 @@ const otherOfferings = (ctx: Batches, course: StoredAdminCourse) =>
 
 /** Asks the certificates mock, which keeps its store to itself. */
 async function hasCertificate(request: Request, reference: string) {
-  const url = new URL(`/api/admin/certificates?q=${reference}`, request.url);
+  const url = new URL(`/api/certificates?q=${reference}`, request.url);
   const response = await getResponse(
     certificatesHandlers,
     new Request(url, { headers: request.headers }),
@@ -184,7 +184,7 @@ const audit = (
   reason?: string,
 ) => recordAudit(me, { action, objectType: "batch", objectId, changes, reason });
 
-const BASE = "/api/admin/batches";
+const BASE = "/api/batches";
 const SESSION = `${BASE}/:id/sessions/:sessionId`;
 
 export const batchesHandlers: RequestHandler[] = [
@@ -451,7 +451,7 @@ export const batchesHandlers: RequestHandler[] = [
     return HttpResponse.json(null);
   }),
 
-  http.post("/api/admin/registrations/:reference/move", async ({ params, request, cookies }) => {
+  http.post("/api/enrollments/:reference/move", async ({ params, request, cookies }) => {
     const me = await requirePermission(cookies, "batches.manage");
     if (me instanceof Response) return me;
     await delay(200);

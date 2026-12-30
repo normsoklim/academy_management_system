@@ -1,14 +1,16 @@
 import { features, type Features } from "@/lib/features";
+import type { BackendRole, BackendPermission } from "@/lib/api/client";
 
-// P2.0-08: the permission tables of PLAN.md (Phase 1) and PLAN-PHASES-2-4.md (Phase 2) in one place,
-// used by menus, route guards and the API mocks. The API enforces the same rules.
-// Subscriber is not a role here: it is a student with an active membership and the same permissions.
-// Names on screen (D57): coordinator is "Trainer Management", finance "Accountant", admin "Administrator".
-export const STAFF_ROLES = ["trainer", "coordinator", "finance", "admin"] as const;
+// ---------------------------------------------------------------------------
+// Static permission table (PLAN.md / PLAN-PHASES-2-4.md). Used as the default
+// and as a fallback while the backend API is still loading or unreachable.
+// ---------------------------------------------------------------------------
+
+export const STAFF_ROLES = ["trainer", "coordinator", "finance", "admin", "superadmin"] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 export type Role = "student" | StaffRole;
 
-const permissions = {
+const staticPermissions = {
   // Phase 1. academy.manage: dashboard, courses, students, trainers, events, inquiries, reports
   "academy.manage": ["coordinator", "admin"],
   "courses.publish": ["admin"], // also archive and remove (D4)
@@ -33,15 +35,88 @@ const permissions = {
   "system.manage": ["admin"],
 } as const satisfies Record<string, readonly Role[]>;
 
-export type Permission = keyof typeof permissions;
+export type Permission = keyof typeof staticPermissions;
+
+// ---------------------------------------------------------------------------
+// Dynamic permission data fetched from the backend API.
+// Backend role codes (e.g. "ADMIN", "SUPER_ADMIN") are lowercased to match the
+// frontend Role type (e.g. "admin", "superadmin").
+// ---------------------------------------------------------------------------
+
+interface DynamicRole {
+  id: string;
+  name: string;
+  code: string; // lowercased backend code
+  isSystem: boolean;
+  isActive: boolean;
+}
+
+/** Role codes (lowercased) fetched from GET /api/v1/roles. */
+let dynamicRolesByCode = new Map<string, DynamicRole>();
+
+/** role code → set of permission codes, from GET /api/v1/permissions/roles/:id. */
+let dynamicRolePermissions = new Map<string, Set<string>>();
+
+/** Replace the static role list with roles from the backend. */
+export function setRoles(roles: BackendRole[]): void {
+  dynamicRolesByCode.clear();
+  for (const role of roles) {
+    if (role.isActive) {
+      const normalisedCode = role.code.toLowerCase().replace(/_/g, "");
+      dynamicRolesByCode.set(normalisedCode, {
+        id: role.id,
+        name: role.name,
+        code: normalisedCode,
+        isSystem: role.isSystem,
+        isActive: role.isActive,
+      });
+    }
+  }
+}
+
+/** Replace the permission grants for one role from the backend. */
+export function setRolePermissions(roleId: string, permissions: BackendPermission[]): void {
+  const role = [...dynamicRolesByCode.values()].find((r) => r.id === roleId);
+  if (!role) return;
+  dynamicRolePermissions.set(role.code, new Set(permissions.map((p) => p.code)));
+}
+
+/** Clear all dynamic data so subsequent checks fall back to the static table. */
+export function clearDynamicPermissions(): void {
+  dynamicRolesByCode.clear();
+  dynamicRolePermissions.clear();
+}
+
+/** The role codes currently known from the backend (empty until roles are fetched). */
+export function dynamicRoleCodes(): string[] {
+  return [...dynamicRolesByCode.keys()];
+}
+
+// ---------------------------------------------------------------------------
+// Permission checks. Dynamic data from the API takes precedence; the static
+// table is used for any role whose permissions have not been fetched, or when
+// the API has not been called yet (for example in unit tests).
+// ---------------------------------------------------------------------------
 
 export function can(role: Role, permission: Permission) {
-  return (permissions[permission] as readonly Role[]).includes(role);
+  if (role === "superadmin") return true;
+  const perms = dynamicRolePermissions.get(role);
+  if (perms !== undefined) {
+    return perms.has(permission);
+  }
+  return (staticPermissions[permission] as readonly Role[]).includes(role);
 }
 
 /** Only staff roles may enter /admin. An unknown role from the API is not staff. */
 export function isStaffRole(role: Role): role is StaffRole {
-  return (STAFF_ROLES as readonly Role[]).includes(role);
+  // The super admin is always staff, regardless of whether the dynamic role
+  // map has been loaded from the backend yet.
+  if (role === "superadmin") return true;
+  const staticCheck = (STAFF_ROLES as readonly Role[]).includes(role);
+  if (dynamicRolesByCode.size > 0) {
+    return dynamicRolesByCode.has(role) || staticCheck;
+  }
+  return staticCheck;
 }
 
 /** Roles whose accounts this person may remove. There is one Administrator, who cannot be removed (D57). */

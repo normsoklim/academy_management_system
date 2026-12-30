@@ -78,12 +78,12 @@ const roundTenth = (value: number) => Math.round(value * 10) / 10;
  * time), the newest registrations, and published offerings whose deadline has not passed.
  */
 export function buildAdminDashboard({
-  courses,
-  registrations,
+  courses = [],
+  registrations = [],
   now,
 }: {
-  courses: DashboardCourseInput[];
-  registrations: AdminRegistration[];
+  courses?: DashboardCourseInput[];
+  registrations?: AdminRegistration[];
   now: string;
 }): AdminDashboard {
   const todayDay = cambodiaDay(now);

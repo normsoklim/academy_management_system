@@ -385,7 +385,7 @@ it("keeps an online certificate from other students, and a revoked one from its 
     );
   for (const name of ["waiting", "empty"]) expect((await pdf("student", name)).status).toBe(404);
 
-  await callApi("admin", "POST", "/admin/certificates/CERT-2026-00012/revoke", { reason: "Test" });
+  await callApi("admin", "POST", "/certificates/CERT-2026-00012/revoke", { reason: "Test" });
   const own = await pdf("student");
   expect(own.status).toBe(409);
   expect(own.body.code).toBe("certificate_revoked");

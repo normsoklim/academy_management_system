@@ -46,8 +46,8 @@ describe("course prices", () => {
   });
 
   it("follows the percentage saved in Settings, as the checkout does", async () => {
-    const { body } = await callApi<{ settings: object }>("admin", "GET", "/admin/settings");
-    const saved = await callApi("admin", "PATCH", "/admin/settings", {
+    const { body } = await callApi<{ settings: object }>("admin", "GET", "/settings");
+    const saved = await callApi("admin", "PATCH", "/settings", {
       ...body.settings,
       memberPercent: 25,
     });

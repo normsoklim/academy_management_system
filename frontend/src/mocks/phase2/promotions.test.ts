@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Promotion } from "@/features/admin/promotions/api";
-import { promotionSchema } from "@/features/admin/promotions/schema";
+import type { Promotion } from "@/features/promotions/api";
+import { promotionSchema } from "@/features/promotions/schema";
 import type { Quote } from "@/lib/api/phase2";
 
 import { readCourses, writeCourses } from "../courses-store";
 import { auditStore } from "./store";
 import { callApi, stubStores } from "./test-api";
 
-const BASE = "/admin/promotions";
+const BASE = "/promotions";
 const input = {
   type: "early_bird",
   name: "Test",

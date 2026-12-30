@@ -364,7 +364,7 @@ function summary(group: StoredGroup): AdminGroupRegistration {
   return copy as AdminGroupRegistration;
 }
 
-const BASE = "/api/admin/group-registrations";
+const BASE = "/api/group-registrations";
 const notFound = () => problem(404, "group_not_found");
 
 export const groupsHandlers: RequestHandler[] = [

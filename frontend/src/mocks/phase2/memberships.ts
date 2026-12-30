@@ -396,7 +396,7 @@ const invalidStatus = () => problem(409, "invalid_status");
 
 export const membershipsHandlers: RequestHandler[] = [
   // Student side. Sign in as a seeded member (e.g. nhem.dalin@example.com) to see each state.
-  http.get("/api/me/membership", async ({ cookies }) => {
+  http.get("/api/memberships", async ({ cookies }) => {
     const me = await requirePermission(cookies, "own.records");
     if (me instanceof Response) return me;
     await delay(300);
@@ -404,7 +404,7 @@ export const membershipsHandlers: RequestHandler[] = [
     return HttpResponse.json({ membership: m ? await studentView(m) : null });
   }),
 
-  http.post("/api/me/membership", async ({ cookies }) => {
+  http.post("/api/memberships/purchase", async ({ cookies }) => {
     const me = await requirePermission(cookies, "own.pay");
     if (me instanceof Response) return me;
     await delay(400);
@@ -449,7 +449,7 @@ export const membershipsHandlers: RequestHandler[] = [
     });
   }),
 
-  http.post("/api/me/membership/renew", async ({ cookies }) => {
+  http.post("/api/memberships/renew", async ({ cookies }) => {
     const me = await requirePermission(cookies, "own.pay");
     if (me instanceof Response) return me;
     await delay(400);
@@ -472,7 +472,7 @@ export const membershipsHandlers: RequestHandler[] = [
     });
   }),
 
-  http.post("/api/me/membership/cancel", async ({ cookies }) => {
+  http.post("/api/memberships/cancel", async ({ cookies }) => {
     const me = await requirePermission(cookies, "own.pay");
     if (me instanceof Response) return me;
     await delay(400);
@@ -490,7 +490,7 @@ export const membershipsHandlers: RequestHandler[] = [
   }),
 
   // shortcut: membership payments only, with mock ids; P2.3-10 (My payments) adds the other types.
-  http.get("/api/admin/memberships", async ({ request, cookies }) => {
+  http.get("/api/memberships", async ({ request, cookies }) => {
     const me = await requirePermission(cookies, "memberships.manage");
     if (me instanceof Response) return me;
     const params = new URL(request.url).searchParams;
@@ -512,7 +512,7 @@ export const membershipsHandlers: RequestHandler[] = [
   }),
 
   http.post<{ id: string }>(
-    "/api/admin/memberships/:id/extend",
+    "/api/memberships/:id/extend",
     async ({ request, cookies, params }) => {
       const me = await requirePermission(cookies, "memberships.manage");
       if (me instanceof Response) return me;
@@ -552,7 +552,7 @@ export const membershipsHandlers: RequestHandler[] = [
   ),
 
   http.post<{ id: string }>(
-    "/api/admin/memberships/:id/cancel",
+    "/api/memberships/:id/cancel",
     async ({ request, cookies, params }) => {
       const me = await requirePermission(cookies, "memberships.manage");
       if (me instanceof Response) return me;
@@ -576,7 +576,7 @@ export const membershipsHandlers: RequestHandler[] = [
     },
   ),
 
-  http.post<{ id: string }>("/api/admin/memberships/:id/resume", async ({ cookies, params }) => {
+  http.post<{ id: string }>("/api/memberships/:id/resume", async ({ cookies, params }) => {
     const me = await requirePermission(cookies, "memberships.manage");
     if (me instanceof Response) return me;
     const all = await readAll();
@@ -594,7 +594,7 @@ export const membershipsHandlers: RequestHandler[] = [
     return HttpResponse.json({ membership: view(m) });
   }),
 
-  http.post<{ id: string }>("/api/admin/memberships/:id/reminder", async ({ cookies, params }) => {
+  http.post<{ id: string }>("/api/memberships/:id/reminder", async ({ cookies, params }) => {
     const me = await requirePermission(cookies, "memberships.manage");
     if (me instanceof Response) return me;
     const all = await readAll();
@@ -611,7 +611,7 @@ export const membershipsHandlers: RequestHandler[] = [
     return HttpResponse.json({ membership: view(m) });
   }),
 
-  http.get("/api/admin/reports/memberships", async ({ request, cookies }) => {
+  http.get("/api/reports/memberships", async ({ request, cookies }) => {
     const me = await requirePermission(cookies, "memberships.manage");
     if (me instanceof Response) return me;
     const params = new URL(request.url).searchParams;

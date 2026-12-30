@@ -5,7 +5,15 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 
 import { Toast } from "@/components/ui/toast";
 import { rememberMember } from "@/features/membership/remembered";
-import { ApiError, getMe, logout as logoutRequest, type SessionUser } from "@/lib/api/client";
+import {
+  ApiError,
+  getMe,
+  getRolePermissions,
+  getRoles,
+  logout as logoutRequest,
+  type SessionUser,
+} from "@/lib/api/client";
+import { setRolePermissions, setRoles } from "@/lib/auth/permissions";
 
 type Session =
   | { status: "loading"; user: null }
@@ -25,14 +33,41 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session>({ status: "loading", user: null });
 
   useEffect(() => {
+    let active = true;
     getMe().then(
-      ({ user }) => setSession({ status: "signed-in", user }),
+      async ({ user }) => {
+        if (!active) return;
+        // Normalise the backend role code to lowercase and remove underscores so it matches the frontend
+        // Role type (e.g. "SUPER_ADMIN" → "superadmin"). The permission shortcuts
+        // in lib/auth/permissions.ts (can/isStaffRole) compare against lowercase.
+        const normalisedUser: SessionUser = { ...user, role: user.role.toLowerCase().replace(/_/g, "") as SessionUser["role"] };
+        setSession({ status: "signed-in", user: normalisedUser });
+        // Load role and permission data from the backend so permission checks reflect
+        // the database, not the static fallback table. Backend role codes are lowercased
+        // by setRoles to match the frontend Role type (e.g. "SUPER_ADMIN" → "superadmin").
+        try {
+          const roles = await getRoles();
+          setRoles(roles);
+          await Promise.all(
+            roles.map((role) =>
+              getRolePermissions(role.id).then(({ permissions }) =>
+                setRolePermissions(role.id, permissions),
+              ),
+            ),
+          );
+        } catch {
+          // Roles/permissions are non-fatal: permission checks fall back to the static table.
+        }
+      },
       (e: unknown) =>
         setSession({
           status: e instanceof ApiError && e.status === 401 ? "signed-out" : "error",
           user: null,
         }),
     );
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Back can bring a page back as it was, with its data, after the session ended.

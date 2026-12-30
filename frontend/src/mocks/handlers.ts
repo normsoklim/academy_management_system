@@ -471,7 +471,7 @@ const authHandlers = [
 
 // Admin staff accounts (T5.2): accounts.manage only, limited to the roles the caller may manage.
 const adminUsersHandlers = [
-  http.get("/api/admin/users", async ({ cookies }) => {
+  http.get("/api/users", async ({ cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "accounts.manage")) return forbidden();
@@ -479,7 +479,7 @@ const adminUsersHandlers = [
     const accounts = await fetchStaffAccounts();
     return HttpResponse.json({ users: accounts.map(publicStaffUser) });
   }),
-  http.post("/api/admin/users", async ({ request, cookies }) => {
+  http.post("/api/users", async ({ request, cookies }) => {
     if (!(await hasActiveSession(cookies))) return unauthorized();
     const me = await mockUser(sessionEmail(cookies));
     if (!can(me.role, "accounts.manage")) return forbidden();
@@ -507,7 +507,7 @@ const adminUsersHandlers = [
       return HttpResponse.json({ code: "server_error" }, { status: 500 });
     return HttpResponse.json({ user: data.user }, { status: 201 });
   }),
-  http.delete("/api/admin/users/:id", async ({ params, cookies }) => {
+  http.delete("/api/users/:id", async ({ params, cookies }) => {
     if (!(await hasActiveSession(cookies))) return unauthorized();
     const me = await mockUser(sessionEmail(cookies));
     if (!can(me.role, "accounts.manage")) return forbidden();
@@ -561,7 +561,7 @@ async function updateCourse(
 }
 
 const adminCoursesHandlers = [
-  http.get("/api/admin/courses", async ({ cookies }) => {
+  http.get("/api/courses", async ({ cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -573,7 +573,7 @@ const adminCoursesHandlers = [
     return HttpResponse.json({ courses });
   }),
   // Registered before /:id so "code-preview" is not read as a course id.
-  http.get("/api/admin/courses/code-preview", async ({ request, cookies }) => {
+  http.get("/api/courses/code-preview", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -596,7 +596,7 @@ const adminCoursesHandlers = [
       code: nextCourseCode({ existingCodes, category, level, part, year }),
     });
   }),
-  http.get("/api/admin/courses/:id", async ({ params, cookies }) => {
+  http.get("/api/courses/:id", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -604,7 +604,7 @@ const adminCoursesHandlers = [
     const course = (await readCourses()).find((c) => c.id === params.id && !c.deleted);
     return course ? HttpResponse.json({ course: publicCourse(course) }) : courseNotFound();
   }),
-  http.post("/api/admin/courses", async ({ request, cookies }) => {
+  http.post("/api/courses", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -637,7 +637,7 @@ const adminCoursesHandlers = [
     await writeCourses([...all, course]);
     return HttpResponse.json({ course: publicCourse(course) }, { status: 201 });
   }),
-  http.patch("/api/admin/courses/:id", async ({ params, request, cookies }) => {
+  http.patch("/api/courses/:id", async ({ params, request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -671,7 +671,7 @@ const adminCoursesHandlers = [
       return { ...course, ...body, code };
     });
   }),
-  http.post("/api/admin/courses/:id/publish", async ({ params, cookies }) => {
+  http.post("/api/courses/:id/publish", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "courses.publish")) return forbidden();
@@ -682,7 +682,7 @@ const adminCoursesHandlers = [
         : HttpResponse.json({ code: "invalid_status" }, { status: 409 }),
     );
   }),
-  http.post("/api/admin/courses/:id/archive", async ({ params, cookies }) => {
+  http.post("/api/courses/:id/archive", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "courses.publish")) return forbidden();
@@ -693,7 +693,7 @@ const adminCoursesHandlers = [
         : HttpResponse.json({ code: "invalid_status" }, { status: 409 }),
     );
   }),
-  http.delete("/api/admin/courses/:id", async ({ params, cookies }) => {
+  http.delete("/api/courses/:id", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "courses.publish")) return forbidden();
@@ -726,7 +726,7 @@ function publicTrainer(trainer: StoredAdminTrainer): AdminTrainer {
 }
 
 const adminTrainersHandlers = [
-  http.get("/api/admin/trainers", async ({ cookies }) => {
+  http.get("/api/trainers", async ({ cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -737,7 +737,7 @@ const adminTrainersHandlers = [
       .map(publicTrainer);
     return HttpResponse.json({ trainers });
   }),
-  http.get("/api/admin/trainers/:id", async ({ params, cookies }) => {
+  http.get("/api/trainers/:id", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -745,7 +745,7 @@ const adminTrainersHandlers = [
     const trainer = (await readTrainers()).find((t) => t.id === params.id && !t.deleted);
     return trainer ? HttpResponse.json({ trainer: publicTrainer(trainer) }) : trainerNotFound();
   }),
-  http.post("/api/admin/trainers", async ({ request, cookies }) => {
+  http.post("/api/trainers", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -771,7 +771,7 @@ const adminTrainersHandlers = [
     await writeTrainers([...all, trainer]);
     return HttpResponse.json({ trainer: publicTrainer(trainer) }, { status: 201 });
   }),
-  http.patch("/api/admin/trainers/:id", async ({ params, request, cookies }) => {
+  http.patch("/api/trainers/:id", async ({ params, request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -790,7 +790,7 @@ const adminTrainersHandlers = [
     await writeTrainers(all);
     return HttpResponse.json({ trainer: publicTrainer(all[index]) });
   }),
-  http.delete("/api/admin/trainers/:id", async ({ params, cookies }) => {
+  http.delete("/api/trainers/:id", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -819,7 +819,7 @@ const adminTrainersHandlers = [
     return ok();
   }),
   // Presigned-upload stand-in: same rules as the photo picker (JPEG, PNG or WebP up to 2 MB).
-  http.post("/api/admin/uploads/trainer-photo", async ({ request, cookies }) => {
+  http.post("/api/uploads/trainer-photo", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -843,7 +843,7 @@ const registrationNotFound = () =>
   HttpResponse.json({ code: "registration_not_found" }, { status: 404 });
 
 const adminRegistrationsHandlers = [
-  http.get("/api/admin/registrations", async ({ request, cookies }) => {
+  http.get("/api/registrations", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -854,7 +854,7 @@ const adminRegistrationsHandlers = [
       .sort((a, b) => Date.parse(b.enrolledAt) - Date.parse(a.enrolledAt));
     return HttpResponse.json({ registrations });
   }),
-  http.get("/api/admin/registrations/:reference", async ({ params, cookies }) => {
+  http.get("/api/enrollments/:reference", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -862,7 +862,7 @@ const adminRegistrationsHandlers = [
     const registration = (await readRegistrations()).find((r) => r.reference === params.reference);
     return registration ? HttpResponse.json({ registration }) : registrationNotFound();
   }),
-  http.patch("/api/admin/registrations/:reference", async ({ params, request, cookies }) => {
+  http.patch("/api/enrollments/:reference", async ({ params, request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -903,14 +903,14 @@ const adminRegistrationsHandlers = [
  * a registration shows in the student's history straight away.
  */
 const adminStudentsHandlers = [
-  http.get("/api/admin/students", async ({ cookies }) => {
+  http.get("/api/students", async ({ cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
     await delay(300);
     return HttpResponse.json({ students: studentsFromRegistrations(await readRegistrations()) });
   }),
-  http.get("/api/admin/students/:studentId", async ({ params, cookies }) => {
+  http.get("/api/students/:studentId", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -968,7 +968,7 @@ function publicEvent(event: StoredAdminEvent): AdminEvent {
 }
 
 const adminEventsHandlers = [
-  http.get("/api/admin/events", async ({ cookies }) => {
+  http.get("/api/events", async ({ cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -979,7 +979,7 @@ const adminEventsHandlers = [
       .map(publicEvent);
     return HttpResponse.json({ events });
   }),
-  http.get("/api/admin/events/:id", async ({ params, cookies }) => {
+  http.get("/api/events/:id", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -987,7 +987,7 @@ const adminEventsHandlers = [
     const event = (await readEvents()).find((e) => e.id === params.id && !e.deleted);
     return event ? HttpResponse.json({ event: publicEvent(event) }) : eventNotFound();
   }),
-  http.post("/api/admin/events", async ({ request, cookies }) => {
+  http.post("/api/events", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -1017,7 +1017,7 @@ const adminEventsHandlers = [
     await writeEvents([...all, event]);
     return HttpResponse.json({ event: publicEvent(event) }, { status: 201 });
   }),
-  http.patch("/api/admin/events/:id", async ({ params, request, cookies }) => {
+  http.patch("/api/events/:id", async ({ params, request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -1041,7 +1041,7 @@ const adminEventsHandlers = [
     await writeEvents(all);
     return HttpResponse.json({ event: publicEvent(event) });
   }),
-  http.delete("/api/admin/events/:id", async ({ params, cookies }) => {
+  http.delete("/api/events/:id", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -1078,7 +1078,7 @@ async function writeInquiries(inquiries: AdminInquiry[]) {
 }
 
 const adminInquiriesHandlers = [
-  http.get("/api/admin/inquiries", async ({ request, cookies }) => {
+  http.get("/api/inquiries", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -1089,7 +1089,7 @@ const adminInquiriesHandlers = [
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     return HttpResponse.json({ inquiries });
   }),
-  http.get("/api/admin/inquiries/:id", async ({ params, cookies }) => {
+  http.get("/api/inquiries/:id", async ({ params, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -1097,7 +1097,7 @@ const adminInquiriesHandlers = [
     const inquiry = (await readInquiries()).find((i) => i.id === params.id);
     return inquiry ? HttpResponse.json({ inquiry }) : inquiryNotFound();
   }),
-  http.patch("/api/admin/inquiries/:id", async ({ params, request, cookies }) => {
+  http.patch("/api/inquiries/:id", async ({ params, request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -1127,7 +1127,7 @@ const adminInquiriesHandlers = [
  * so status or course changes reflect in reports straight away.
  */
 const adminReportsHandlers = [
-  http.get("/api/admin/reports", async ({ request, cookies }) => {
+  http.get("/api/v1/reports", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
@@ -1145,7 +1145,7 @@ const adminReportsHandlers = [
  * so status or course changes reflect on the dashboard straight away.
  */
 const adminDashboardHandlers = [
-  http.get("/api/admin/dashboard", async ({ cookies }) => {
+  http.get("/api/dashboard", async ({ cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();

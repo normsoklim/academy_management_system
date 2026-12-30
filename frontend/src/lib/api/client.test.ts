@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { isProtectedPath, loginUrl } from "@/lib/auth/routes";
+import { hasSessionHint, isProtectedPath, loginUrl } from "@/lib/auth/routes";
 
-import { ApiError, apiFetch, getFeaturedCourses } from "./client";
+import { ApiError, apiFetch, getFeaturedCourses, getPublicTrainers } from "./client";
 
 const json = (status: number, body: unknown = null) =>
   new Response(JSON.stringify(body), { status });
@@ -61,10 +61,24 @@ describe("apiFetch session refresh", () => {
     await expect(apiFetch("/auth/login")).rejects.toBeInstanceOf(ApiError);
     expect(calls).toEqual(["/api/auth/login"]);
   });
+
+  it("retries once on network failure", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        calls.push(url);
+        if (calls.length === 1) throw new TypeError("Failed to fetch");
+        return json(200, { ok: true });
+      }),
+    );
+    await expect(apiFetch("/me/profile")).resolves.toEqual({ ok: true });
+    expect(calls).toEqual(["/api/me/profile", "/api/me/profile"]);
+  });
 });
 
 describe("typed client", () => {
-  it("loads the featured course from GET /api/courses?featured=true", async () => {
+  it("loads the featured course from GET /api/courses", async () => {
     const calls: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -76,11 +90,22 @@ describe("typed client", () => {
       }),
     );
     const { courses } = await getFeaturedCourses();
-    expect(calls).toEqual(["/api/courses?featured=true"]);
+    expect(calls).toEqual(["/api/courses"]);
     expect(courses[0]).toEqual({
       code: "AI2602-101",
       title: "Double Your Productivity With AI",
     });
+  });
+
+  it("rejects a public payload without the expected list", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(200, { success: true, data: [{ id: "trainer-1" }] })),
+    );
+
+    await expect(getPublicTrainers()).rejects.toEqual(
+      new ApiError(502, { success: true, data: [{ id: "trainer-1" }] }),
+    );
   });
 });
 
@@ -93,7 +118,7 @@ describe("protected paths", () => {
       "/learn",
       "/km/learn/library",
       "/admin",
-      "/admin/courses",
+      "/courses",
     ]) {
       expect(isProtectedPath(p)).toBe(true);
     }
@@ -105,5 +130,12 @@ describe("protected paths", () => {
   it("sends people back to the page they asked for, in their language", () => {
     expect(loginUrl("/km/account", "?tab=1")).toBe("/km/login?next=%2Fkm%2Faccount%3Ftab%3D1");
     expect(loginUrl("/admin")).toBe("/en/login?next=%2Fadmin");
+  });
+
+  it("reads the session hint only from its own cookie", () => {
+    expect(hasSessionHint("aa_session=1")).toBe(true);
+    expect(hasSessionHint("locale=en; aa_session=1; other=x")).toBe(true);
+    expect(hasSessionHint("")).toBe(false);
+    expect(hasSessionHint("other_session=1; my_aa_session=1")).toBe(false);
   });
 });

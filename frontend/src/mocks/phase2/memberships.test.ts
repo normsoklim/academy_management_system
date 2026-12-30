@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AdminMembership, MembershipReport } from "@/features/admin/memberships/api";
+import type { AdminMembership, MembershipReport } from "@/features/memberships/api";
 import type { MyPayment } from "@/features/account/payments";
 import type { Membership, PublicPlan } from "@/features/membership/api";
-import { boardStatus, renewalWeeks, selectMember } from "@/features/admin/memberships/rules";
+import { boardStatus, renewalWeeks, selectMember } from "@/features/memberships/rules";
 
 import { paymentsStore } from "./checkout-store";
 import { membershipStore } from "./memberships";
@@ -18,13 +18,13 @@ type List = {
 };
 
 const list = async (query = "") =>
-  (await callApi<List>("admin", "GET", `/admin/memberships${query}`)).body;
+  (await callApi<List>("admin", "GET", `/memberships${query}`)).body;
 const find = async (email: string) => (await list(`?q=${email}`)).memberships[0];
 const post = (id: string, action: "extend" | "cancel" | "resume" | "reminder", body?: object) =>
   callApi<{ membership: AdminMembership; code?: string; errors?: Record<string, string> }>(
     "admin",
     "POST",
-    `/admin/memberships/${id}/${action}`,
+    `/memberships/${id}/${action}`,
     body,
   );
 
@@ -59,12 +59,12 @@ describe("membership mocks", () => {
 
   it("allows the Administrator only", async () => {
     const calls = [
-      ["GET", "/admin/memberships"],
-      ["GET", "/admin/reports/memberships"],
-      ["POST", "/admin/memberships/mem-000006/extend"],
-      ["POST", "/admin/memberships/mem-000006/cancel"],
-      ["POST", "/admin/memberships/mem-000006/resume"],
-      ["POST", "/admin/memberships/mem-000006/reminder"],
+      ["GET", "/memberships"],
+      ["GET", "/reports/memberships"],
+      ["POST", "/memberships/mem-000006/extend"],
+      ["POST", "/memberships/mem-000006/cancel"],
+      ["POST", "/memberships/mem-000006/resume"],
+      ["POST", "/memberships/mem-000006/reminder"],
     ];
     for (const [method, path] of calls) {
       const body = method === "POST" ? { reason: "x", until: "2027-06-01" } : undefined;
@@ -170,7 +170,7 @@ describe("membership mocks", () => {
     const { body } = await callApi<MembershipReport>(
       "admin",
       "GET",
-      "/admin/reports/memberships?from=2026-12-01&to=2026-12-22",
+      "/reports/memberships?from=2026-12-01&to=2026-12-22",
     );
     expect(body.summary).toMatchObject({ active: 6, new: 1, cancelled: 1, expired: 1 });
     expect(body.byPeriod.map((p) => p.period)).toEqual(["2026-12"]);
@@ -200,7 +200,7 @@ describe("membership mocks", () => {
 describe("joining as a student", () => {
   type Mine = { membership: Membership | null; code?: string };
   const plan = async () =>
-    (await callApi<{ plan: PublicPlan | null }>(null, "GET", "/membership/plan")).body.plan;
+    (await callApi<{ plan: PublicPlan | null }>(null, "GET", "/subscription-plans")).body.plan;
 
   it("shows today's price to anyone, and nothing before the first price", async () => {
     expect(await plan()).toMatchObject({ priceCents: 1500, discountPercent: 10 });
@@ -208,7 +208,7 @@ describe("joining as a student", () => {
     expect((await plan())?.priceCents).toBe(1800);
     vi.setSystemTime(new Date("2026-02-01T10:00:00+07:00"));
     expect(await plan()).toBeNull();
-    expect((await callApi("student", "POST", "/me/membership", {})).body.code).toBe(
+    expect((await callApi("student", "POST", "/memberships", {})).body.code).toBe(
       "plan_unavailable",
     );
   });
@@ -216,15 +216,15 @@ describe("joining as a student", () => {
   it("is for students only", async () => {
     for (const method of ["GET", "POST"]) {
       const body = method === "POST" ? {} : undefined;
-      expect((await callApi(null, method, "/me/membership", body)).status).toBe(401);
+      expect((await callApi(null, method, "/memberships", body)).status).toBe(401);
       for (const role of ["trainer", "coordinator", "finance", "admin"] as const)
-        expect((await callApi(role, method, "/me/membership", body)).status).toBe(403);
+        expect((await callApi(role, method, "/memberships", body)).status).toBe(403);
     }
   });
 
   it("waits for payment, makes one order on a double click, and reaches the admin list", async () => {
-    expect((await callApi<Mine>("student", "GET", "/me/membership")).body.membership).toBeNull();
-    const first = await callApi<Mine>("student", "POST", "/me/membership", {});
+    expect((await callApi<Mine>("student", "GET", "/memberships")).body.membership).toBeNull();
+    const first = await callApi<Mine>("student", "POST", "/memberships", {});
     expect(first.status).toBe(201);
     expect(first.body.membership).toMatchObject({
       status: "pending_payment",
@@ -234,33 +234,33 @@ describe("joining as a student", () => {
       canCancel: false,
     });
     expect(first.body.membership?.payToken).toBeTruthy();
-    const again = await callApi<Mine>("student", "POST", "/me/membership", {});
+    const again = await callApi<Mine>("student", "POST", "/memberships", {});
     expect(again.status).toBe(200);
     expect(again.body.membership?.id).toBe(first.body.membership?.id);
     expect((await list("?q=student@example.com")).total).toBe(1);
   });
 
   it("refuses a member and lets an expired one join again", async () => {
-    await callApi("student", "POST", "/me/membership", {});
+    await callApi("student", "POST", "/memberships", {});
     const m = await find("student@example.com");
     await membershipStatus(m.id, "active", "2027-01-22T10:00:00+07:00");
-    expect((await callApi<Mine>("student", "POST", "/me/membership", {})).body.code).toBe(
+    expect((await callApi<Mine>("student", "POST", "/memberships", {})).body.code).toBe(
       "already_member",
     );
     vi.setSystemTime(new Date("2027-01-26T10:00:00+07:00"));
-    expect((await callApi("student", "POST", "/me/membership", {})).status).toBe(201);
-    const latest = await callApi<Mine>("student", "GET", "/me/membership");
+    expect((await callApi("student", "POST", "/memberships", {})).status).toBe(201);
+    const latest = await callApi<Mine>("student", "GET", "/memberships");
     expect(latest.body.membership?.status).toBe("pending_payment");
   });
 
   it("renews as one open order and closes it on cancel", async () => {
-    await callApi("student", "POST", "/me/membership", {});
-    expect((await callApi("student", "POST", "/me/membership/renew", {})).status).toBe(409);
-    expect((await callApi("student", "POST", "/me/membership/cancel", {})).status).toBe(409);
+    await callApi("student", "POST", "/memberships", {});
+    expect((await callApi("student", "POST", "/memberships/renew", {})).status).toBe(409);
+    expect((await callApi("student", "POST", "/memberships/cancel", {})).status).toBe(409);
     const m = await find("student@example.com");
     await membershipStatus(m.id, "active", "2027-01-22T10:00:00+07:00");
 
-    const renew = () => callApi<Mine>("student", "POST", "/me/membership/renew", {});
+    const renew = () => callApi<Mine>("student", "POST", "/memberships/renew", {});
     const first = await renew();
     // Starting a renewal does not add a month: only a verified payment does.
     expect(first.body.membership).toMatchObject({
@@ -274,7 +274,7 @@ describe("joining as a student", () => {
     expect(entries).toHaveLength(1);
     expect(await find("student@example.com")).not.toHaveProperty("payToken");
 
-    const cancelled = await callApi<Mine>("student", "POST", "/me/membership/cancel", {});
+    const cancelled = await callApi<Mine>("student", "POST", "/memberships/cancel", {});
     expect(cancelled.body.membership).toMatchObject({
       status: "cancelled",
       benefitActive: true,
@@ -287,19 +287,19 @@ describe("joining as a student", () => {
   });
 
   it("ends benefits at once when cancelled in the grace days", async () => {
-    await callApi("student", "POST", "/me/membership", {});
+    await callApi("student", "POST", "/memberships", {});
     const m = await find("student@example.com");
     await membershipStatus(m.id, "active", "2026-12-21T10:00:00+07:00");
-    const mine = await callApi<Mine>("student", "GET", "/me/membership");
+    const mine = await callApi<Mine>("student", "GET", "/memberships");
     expect(mine.body.membership).toMatchObject({ status: "grace", canRenew: true });
-    const ended = await callApi<Mine>("student", "POST", "/me/membership/cancel", {});
+    const ended = await callApi<Mine>("student", "POST", "/memberships/cancel", {});
     expect(ended.body.membership).toMatchObject({ status: "expired", benefitActive: false });
   });
 
   it("lists only the student's own membership payments", async () => {
     type Payments = { payments: MyPayment[]; total: number };
     const get = (as: "student" | "finance" | null) =>
-      callApi<Payments>(as, "GET", "/me/payments?type=membership");
+      callApi<Payments>(as, "GET", "/payments?type=membership");
     expect((await get("student")).body.total).toBe(0);
     expect((await get("finance")).status).toBe(403);
     expect((await get(null)).status).toBe(401);

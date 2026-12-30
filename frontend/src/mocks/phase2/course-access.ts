@@ -164,7 +164,7 @@ async function closeOrders(id: string) {
 
 const change = (action: "extend" | "remove") =>
   http.post<{ id: string }>(
-    `/api/admin/course-access/:id/${action}`,
+    `/api/course-access/:id/${action}`,
     async ({ cookies, params, request }) => {
       const me = await requirePermission(cookies, "access.manage");
       if (me instanceof Response) return me;
@@ -215,13 +215,13 @@ const change = (action: "extend" | "remove") =>
   );
 
 export const courseAccessHandlers: RequestHandler[] = [
-  http.get("/api/admin/course-access", async ({ cookies, request }) => {
+  http.get("/api/course-access", async ({ cookies, request }) => {
     const me = await requirePermission(cookies, "access.manage");
     if (me instanceof Response) return me;
     const { items, ...page } = pageOf(await accessList(), new URL(request.url).searchParams);
     return HttpResponse.json({ access: items, ...page });
   }),
-  http.post("/api/admin/course-access", async ({ cookies, request }) => {
+  http.post("/api/course-access", async ({ cookies, request }) => {
     const me = await requirePermission(cookies, "access.manage");
     if (me instanceof Response) return me;
     const errors = await invalid(giveSchema, request.clone());

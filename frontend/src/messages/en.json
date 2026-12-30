@@ -1439,6 +1439,7 @@
       "coordinator": "Trainer Management",
       "finance": "Accountant",
       "admin": "Administrator",
+      "superadmin": "Super Admin",
       "student": "Student"
     },
     "signedOut": {

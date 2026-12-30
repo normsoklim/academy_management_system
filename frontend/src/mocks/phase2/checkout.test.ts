@@ -66,7 +66,7 @@ describe("KHQR checkout", () => {
     const finance = await callApi<{ payments: AdminPayment[] }>(
       "finance",
       "GET",
-      "/admin/payments?q=ENR-2026-009999",
+      "/payments?q=ENR-2026-009999",
     );
     expect(finance.body.payments.map((p) => p.status)).toEqual(["paid"]);
   });
@@ -127,9 +127,9 @@ describe("KHQR checkout", () => {
 
 describe("paying for a membership", () => {
   type Mine = { membership: Membership };
-  const post = (path = "") => callApi<Mine>("student", "POST", `/me/membership${path}`, {});
+  const post = (path = "") => callApi<Mine>("student", "POST", `/memberships${path}`, {});
   const mine = async () =>
-    (await callApi<Mine>("student", "GET", "/me/membership")).body.membership;
+    (await callApi<Mine>("student", "GET", "/memberships")).body.membership;
 
   it("joins for a month, then adds a month from the old end date", async () => {
     const join = (await post()).body.membership;
@@ -151,7 +151,7 @@ describe("paying for a membership", () => {
     const { body } = await callApi<{ total: number }>(
       "student",
       "GET",
-      "/me/payments?type=membership",
+      "/payments?type=membership",
     );
     expect(body.total).toBe(2);
   });
@@ -242,7 +242,7 @@ describe("bank transfer", () => {
     callApi<{ payment: AdminPaymentDetail; code?: string }>(
       "finance",
       body ? "POST" : "GET",
-      `/admin/payments/${id}${body ? "/verify" : ""}`,
+      `/payments/${id}${body ? "/verify" : ""}`,
       body,
     );
 
@@ -382,13 +382,13 @@ describe("bank transfer", () => {
 
   type Mine = { membership: Membership };
   const mine = async () =>
-    (await callApi<Mine>("student", "GET", "/me/membership")).body.membership;
+    (await callApi<Mine>("student", "GET", "/memberships")).body.membership;
   const transfer = async (payToken: string) => {
     await choose(payToken);
     return (await submit(payToken)).body.order.payment!.id;
   };
   const join = async () =>
-    (await callApi<Mine>("student", "POST", "/me/membership", {})).body.membership;
+    (await callApi<Mine>("student", "POST", "/memberships", {})).body.membership;
 
   it("activates a membership, and a renewal by transfer can be approved too", async () => {
     const { payToken } = await join();
@@ -398,7 +398,7 @@ describe("bank transfer", () => {
     const active = await mine();
     expect(active).toMatchObject({ status: "active", benefitActive: true });
 
-    const renewal = (await callApi<Mine>("student", "POST", "/me/membership/renew", {})).body
+    const renewal = (await callApi<Mine>("student", "POST", "/memberships/renew", {})).body
       .membership;
     const next = await transfer(renewal.payToken!);
     expect((await finance(next, { decision: "approve" })).status).toBe(200);
@@ -426,7 +426,7 @@ describe("bank transfer", () => {
     callApi<{ payment: AdminPaymentDetail }>(
       "finance",
       "POST",
-      `/admin/payments/${id}/refunds`,
+      `/payments/${id}/refunds`,
       { amountCents, reason: "Asked", method: "manual", manualReference: "BANK-1" },
       { "Idempotency-Key": crypto.randomUUID() },
     );
@@ -448,7 +448,7 @@ describe("bank transfer", () => {
 
     const joined = await transfer((await join()).payToken!);
     await finance(joined, { decision: "approve" });
-    const renewal = (await callApi<Mine>("student", "POST", "/me/membership/renew", {})).body
+    const renewal = (await callApi<Mine>("student", "POST", "/memberships/renew", {})).body
       .membership;
     await refund(joined, 1500);
     expect(await mine()).toMatchObject({ status: "expired", benefitActive: false, payToken: null });
@@ -480,13 +480,13 @@ describe("bank transfer", () => {
   it("keeps a member in grace while a renewal is in review", async () => {
     const paid = await transfer((await join()).payToken!);
     await finance(paid, { decision: "approve" });
-    const { payToken } = (await callApi<Mine>("student", "POST", "/me/membership/renew", {})).body
+    const { payToken } = (await callApi<Mine>("student", "POST", "/memberships/renew", {})).body
       .membership;
     const id = await transfer(payToken!);
     wait(60 * 24 * 3600);
     expect(await mine()).toMatchObject({ status: "grace", benefitActive: true, payToken });
     expect(
-      (await callApi<{ code: string }>("student", "POST", "/me/membership", {})).body.code,
+      (await callApi<{ code: string }>("student", "POST", "/memberships", {})).body.code,
     ).toBe("already_member");
     await finance(id, { decision: "reject", reason: "Not found" });
     expect((await mine()).status).toBe("expired");
@@ -497,11 +497,11 @@ describe("bank transfer", () => {
     await finance(paid, { decision: "approve" });
     const { id: membershipId } = await mine();
     const renew = async () =>
-      (await callApi<Mine>("student", "POST", "/me/membership/renew", {})).body.membership;
+      (await callApi<Mine>("student", "POST", "/memberships/renew", {})).body.membership;
     const id = await transfer((await renew()).payToken!);
-    if (by === "student") await callApi("student", "POST", "/me/membership/cancel", {});
+    if (by === "student") await callApi("student", "POST", "/memberships/cancel", {});
     else
-      await callApi("admin", "POST", `/admin/memberships/${membershipId}/cancel`, { reason: "x" });
+      await callApi("admin", "POST", `/memberships/${membershipId}/cancel`, { reason: "x" });
     expect((await finance(id)).body.payment.status).toBe("under_review");
     expect((await finance(id, { decision: "approve" })).body.code).toBe("invalid_status");
     // Rejecting the old transfer leaves a newer renewal link open.
@@ -514,7 +514,7 @@ describe("bank transfer", () => {
     const { payToken } = await enrollment();
     const id = await transfer(payToken);
     const course = (await loadBatches()).courses.find((c) => c.code === "BUS2701-101")!;
-    const cancelled = await callApi("coordinator", "POST", `/admin/batches/${course.id}/status`, {
+    const cancelled = await callApi("coordinator", "POST", `/batches/${course.id}/status`, {
       status: "cancelled",
       reason: "Trainer is ill",
     });
@@ -651,9 +651,9 @@ describe("buy 1 get 1", () => {
   });
 
   it("stores the price it showed, with stacking on", async () => {
-    const settings = (await callApi<{ settings: object }>("admin", "GET", "/admin/settings")).body
+    const settings = (await callApi<{ settings: object }>("admin", "GET", "/settings")).body
       .settings;
-    await callApi("admin", "PATCH", "/admin/settings", { ...settings, discountStacking: true });
+    await callApi("admin", "PATCH", "/settings", { ...settings, discountStacking: true });
     const shown = await callApi<{ quote: Quote }>(null, "POST", "/pricing/quote", {
       kind: "enrollment",
       courseCode: "HR2701-101",

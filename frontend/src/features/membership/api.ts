@@ -25,10 +25,10 @@ export type Membership = {
   payToken: string | null;
 };
 
-export const getMembershipPlan = () => apiFetch<{ plan: PublicPlan | null }>("/membership/plan");
-export const getMyMembership = () => apiFetch<{ membership: Membership | null }>("/me/membership");
+export const getMembershipPlan = () => apiFetch<{ plan: PublicPlan | null }>("/subscription-plans");
+export const getMyMembership = () => apiFetch<{ membership: Membership | null }>("/memberships");
 export const joinMembership = () =>
-  apiFetch<{ membership: Membership }>("/me/membership", { method: "POST", body: "{}" });
+  apiFetch<{ membership: Membership }>("/memberships/purchase", { method: "POST", body: "{}" });
 export const renewMembership = () =>
   apiFetch<{ membership: Membership }>("/me/membership/renew", { method: "POST", body: "{}" });
 export const cancelMyMembership = () =>

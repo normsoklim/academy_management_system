@@ -4,7 +4,7 @@ import type { BatchStatus } from "@/lib/api/phase2";
 import type { CourseCategory } from "../courses/code";
 import type { ReportFilters } from "./compute";
 
-// GET /api/admin/reports/attendance (P2.5-03 draft): sessions that ended in the period.
+// GET /api/reports/students/overview (P2.5-03 draft): sessions that ended in the period.
 export type AttendanceReport = {
   summary: {
     sessions: number;
@@ -36,5 +36,5 @@ export function getAttendanceReport({
   const query = new URLSearchParams(
     Object.entries({ from, to, category }).filter(([, value]) => value),
   );
-  return apiFetch<AttendanceReport>(`/admin/reports/attendance?${query}`);
+  return apiFetch<AttendanceReport>(`/reports/students/overview?${query}`);
 }
