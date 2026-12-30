@@ -404,18 +404,23 @@ export function ForgotPasswordForm() {
 
 export function VerifyEmail() {
   const t = useTranslations("Auth.verify");
+  const tErrors = useTranslations("Auth.errors");
   const token = useSearchParams().get("token");
   const [status, setStatus] = useState<"checking" | "verified" | "invalid" | "error">("checking");
   const started = useRef(false);
+
+  function check(link: string) {
+    verifyEmail(link).then(
+      () => setStatus("verified"),
+      (e: unknown) => setStatus(errorStatus(e) === 400 ? "invalid" : "error"),
+    );
+  }
 
   useEffect(() => {
     // Tokens work once: the ref stops React's dev double effect from spending it twice.
     if (!token || started.current) return;
     started.current = true;
-    verifyEmail(token).then(
-      () => setStatus("verified"),
-      (e: unknown) => setStatus(errorStatus(e) === 400 ? "invalid" : "error"),
-    );
+    check(token);
   }, [token]);
 
   if (token && status === "checking") {
@@ -435,17 +440,32 @@ export function VerifyEmail() {
       </AuthNotice>
     );
   }
+  // The check itself failed, so the link may still work.
+  if (token && status === "error") {
+    return (
+      <AuthNotice title={t("errorTitle")}>
+        <p className="text-muted-foreground">{tErrors("genericText")}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setStatus("checking");
+            check(token);
+          }}
+          className={`cursor-pointer ${LINK}`}
+        >
+          {t("retry")}
+        </button>
+      </AuthNotice>
+    );
+  }
   // No token (came from the login page) or a bad one: offer a new link.
   return (
-    <>
-      {status === "error" && <GenericError />}
-      <EmailLinkForm
-        ns="verify"
-        send={resendVerification}
-        title={token ? t("failedTitle") : t("resendTitle")}
-        lead={token ? t("failedText") : t("resendLead")}
-      />
-    </>
+    <EmailLinkForm
+      ns="verify"
+      send={resendVerification}
+      title={token ? t("failedTitle") : t("resendTitle")}
+      lead={token ? t("failedText") : t("resendLead")}
+    />
   );
 }
 

@@ -2,11 +2,22 @@
 
 Newest entry first. Use the handoff template in `AGENT.md`.
 
+## 2026-12-30 | Email verification: say when the check itself failed | done on mocks
+
+- Branch: main.
+- Done: when the connection drops or the server fails, `/verify-email` says "We could not check your link" with a "Try again" button for the same link. An expired or used link still gets the old message and the form for a new one.
+- Not done: "Keep me logged in" on the login page still does nothing. Left as it is for now (user).
+- Next step: settle the permission names with the backend (entry below).
+- Files touched: frontend/src/features/auth/components/AuthForms.tsx, frontend/src/messages, frontend/e2e/student-flow.spec.ts.
+- Checks: lint ✓, typecheck ✓, unit tests ✓ (870), all 101 browser tests ✓, builds with the LMS flag on and off ✓, looked at in 375 and 1280 px.
+- Blockers / questions: the new Khmer text needs a native check.
+- Requests for backend: accept `remember` in `POST /auth/login`. It is refused today, so the site does not send it, and every session lasts 7 days. When it is false, `aa_refresh` should end with the browser, also after a refresh.
+
 ## 2026-12-30 | Never send a payment twice after a lost connection | done on mocks
 
 - Branch: main.
 - Done: `apiFetch` repeats a request after a network failure only when it reads data. Payments, registrations and every other change are sent once and the page shows the error. The price quote is the one exception: it saves nothing, so it asks again once by itself. `CLAUDE.md` and `AGENT.md` no longer point to the deleted Phase 2 to 4 plan.
-- Not done: opening an email verification link while the connection drops shows "This link has expired or was already used", although the link may still work.
+- Not done: nothing.
 - Next step: settle the permission names with the backend (entry below).
 - Files touched: frontend/src/lib/api/{client,phase2,client.test}.ts, CLAUDE.md, AGENT.md.
 - Checks: lint ✓, typecheck ✓, unit tests ✓ (870), all 100 browser tests ✓, builds with the LMS flag on and off ✓. In a browser, a dropped payment request was sent once. Advisor: no other way to send a payment twice by itself.

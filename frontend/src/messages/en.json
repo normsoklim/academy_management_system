@@ -984,6 +984,8 @@
       "doneTitle": "Your email is verified",
       "doneText": "Your account is ready. Log in to continue.",
       "loginLink": "Log in",
+      "errorTitle": "We could not check your link",
+      "retry": "Try again",
       "failedTitle": "This link has expired or was already used",
       "failedText": "Enter your email and we will send a new link.",
       "resendTitle": "Verify your email",

@@ -68,3 +68,28 @@ test("student links past guest enrollments with an email code", async ({ page })
   await expect(page.getByRole("heading", { name: "Enrollments linked" })).toBeVisible();
   await expect(page.getByText("We linked 2 past enrollments to your account.")).toBeVisible();
 });
+
+test("A verification link that could not be checked can be tried again", async ({ page }) => {
+  await page.addInitScript(() => {
+    let failed = false;
+    const real = window.fetch;
+    window.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (failed || !url.endsWith("/api/v1/auth/verify-email")) return real(input, init);
+      failed = true;
+      return Promise.reject(new TypeError("Failed to fetch"));
+    };
+  });
+  await page.goto("/en/verify-email?token=e2e-verify-token");
+  await expect(page.getByRole("heading", { name: "We could not check your link" })).toBeVisible();
+  await expect(page.getByText(/has expired/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Try again" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Your email is verified" })).toBeVisible();
+
+  // A link that really is used up still says so.
+  await page.goto("/en/verify-email?token=expired");
+  await page.getByRole("button", { name: "Try again" }).press("Enter");
+  await expect(
+    page.getByRole("heading", { name: /has expired or was already used/ }),
+  ).toBeVisible();
+});
