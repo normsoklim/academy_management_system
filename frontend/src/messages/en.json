@@ -1904,6 +1904,8 @@
       "columns": {
         "photo": "Photo",
         "id": "Trainer ID",
+        "firstName": "First name",
+        "lastName": "Last name",
         "name": "Name",
         "category": "Category",
         "role": "Role",

@@ -31,7 +31,7 @@ let refreshing: Promise<boolean> | null = null;
 
 /** One refresh at a time: parallel 401s share it. Only a 401 means signed out; an outage throws. */
 function refreshSession() {
-  refreshing ??= fetch("/api/auth/refresh", { method: "POST", credentials: "include" })
+  refreshing ??= fetch("/api/v1/auth/refresh", { method: "POST", credentials: "include" })
     .then((r) => {
       if (!r.ok && r.status !== 401) throw new ApiError(r.status, null);
       return r.ok;
@@ -99,7 +99,7 @@ export type PublicEvent = Pick<
 >;
 export type PublicTrainer = Pick<
   AdminTrainer,
-  "id" | "name" | "category" | "headline" | "role" | "expertise" | "photoUrl"
+  "id" | "firstName" | "lastName" | "category" | "headline" | "role" | "expertise" | "photoUrl"
 >;
 export type FeaturedCourse = { code: string; title: string };
 // A wrong or wrapped payload must fail as an API error, so callers show their error state
@@ -355,8 +355,10 @@ export const deleteAdminCourse = (id: string) =>
 // generates the TRN- ID on create. Photos upload straight to storage with a presigned URL.
 export type AdminTrainer = TrainerRequestInput & {
   id: string;
+  trainerCode: string;
   createdAt: string;
   updatedAt: string;
+  status: string;
 };
 export const getAdminTrainers = () => apiFetch<{ trainers: AdminTrainer[] }>("/trainers");
 export const getAdminTrainer = (id: string) =>

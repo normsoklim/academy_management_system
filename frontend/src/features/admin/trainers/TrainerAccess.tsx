@@ -46,7 +46,7 @@ export function useTrainerAccounts() {
         const now = Date.now();
         setFailed(false);
         setAccounts(
-          accounts.map((a) => ({
+          (accounts ?? []).map((a) => ({
             ...a,
             expired: a.status === "invited" && Date.parse(a.expiresAt!) <= now,
           })),

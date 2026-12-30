@@ -56,8 +56,8 @@ export function TrainersScreen() {
       ([{ trainers }, { courses }]) => {
         if (!active) return;
         const now = Date.now();
-        setCourses(courses.filter((c) => c.status !== "archived" && Date.parse(c.endsAt) >= now));
-        setState({ status: "ready", trainers });
+        setCourses((courses ?? []).filter((c) => c.status !== "archived" && Date.parse(c.endsAt) >= now));
+        setState({ status: "ready", trainers: trainers ?? [] });
       },
       (e) => {
         // A 401 is already redirecting to login from apiFetch; keep the loading state until then.
@@ -69,14 +69,15 @@ export function TrainersScreen() {
     };
   }, [attempt]);
 
-  const trainers = useMemo(() => (state.status === "ready" ? state.trainers : []), [state]);
+  const trainers = useMemo(() => (state.status === "ready" ? state.trainers ?? [] : []), [state]);
   const assigned = courses.filter((c) => c.trainerId).length;
 
   // Cards replace the table body; the columns still drive search and the loading and empty rows.
   const columns = useMemo(
     () =>
       columnHelper.columns([
-        columnHelper.accessor("name", { header: tTrainers("columns.name") }),
+        columnHelper.accessor("firstName", { header: tTrainers("columns.firstName") }),
+        columnHelper.accessor("lastName", { header: tTrainers("columns.lastName") }),
         columnHelper.accessor("id", { header: tTrainers("columns.id") }),
         columnHelper.accessor("category", { header: tTrainers("columns.category") }),
         columnHelper.accessor("role", { header: tTrainers("columns.role") }),
@@ -87,7 +88,8 @@ export function TrainersScreen() {
   const csvColumns = useMemo<CsvColumn<AdminTrainer>[]>(
     () => [
       { header: tTrainers("columns.id"), value: (tr) => tr.id },
-      { header: tTrainers("columns.name"), value: (tr) => tr.name },
+      { header: tTrainers("columns.firstName"), value: (tr) => tr.firstName },
+      { header: tTrainers("columns.lastName"), value: (tr) => tr.lastName },
       { header: tTrainers("columns.category"), value: (tr) => tr.category },
       { header: tTrainers("columns.role"), value: (tr) => tr.role },
     ],
@@ -221,7 +223,7 @@ function TrainerCard({
           className={cn("size-13 rounded-lg text-[17px]", style.soft, style.text)}
         />
         <div className="min-w-0">
-          <h2 className="text-[17px] leading-snug font-bold">{trainer.name}</h2>
+          <h2 className="text-[17px] leading-snug font-bold">{trainer.firstName} {trainer.lastName}</h2>
           <p className="mt-0.5 font-mono text-[11px] text-admin-muted">{trainer.id}</p>
         </div>
         <span

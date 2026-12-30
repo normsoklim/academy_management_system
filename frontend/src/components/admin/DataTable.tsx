@@ -305,7 +305,7 @@ export function DataTable<TData extends RowData>({
                     colSpan={columnCount}
                     className="px-2 py-12 text-center text-sm text-admin-muted"
                   >
-                    {data.length === 0 ? (emptyMessage ?? t("empty")) : t("noResults")}
+                    {(data?.length ?? 0) === 0 ? (emptyMessage ?? t("empty")) : t("noResults")}
                   </td>
                 </tr>
               ) : (

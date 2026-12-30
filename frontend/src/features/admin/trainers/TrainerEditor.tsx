@@ -59,7 +59,8 @@ type LoadState =
   | { status: "ready"; trainer: AdminTrainer };
 
 const blankForm: TrainerFormInput = {
-  name: "",
+  firstName: "",
+  lastName: "",
   category: "AI",
   headline: "",
   role: "",
@@ -67,10 +68,22 @@ const blankForm: TrainerFormInput = {
   bio: "",
   credentials: "",
   photoUrl: null,
+  gender: null,
+  dateOfBirth: null,
+  email: null,
+  phone: null,
+  address: null,
+  qualification: null,
+  specialization: null,
+  experienceYears: null,
+  employmentType: null,
+  hireDate: null,
+  notes: null,
 };
 
 const toFormValues = (trainer: AdminTrainer): TrainerFormInput => ({
-  name: trainer.name,
+  firstName: trainer.firstName,
+  lastName: trainer.lastName,
   category: trainer.category,
   headline: trainer.headline,
   role: trainer.role,
@@ -78,6 +91,17 @@ const toFormValues = (trainer: AdminTrainer): TrainerFormInput => ({
   bio: trainer.bio,
   credentials: trainer.credentials.join("\n"),
   photoUrl: trainer.photoUrl,
+  gender: trainer.gender ?? null,
+  dateOfBirth: trainer.dateOfBirth ?? null,
+  email: trainer.email ?? null,
+  phone: trainer.phone ?? null,
+  address: trainer.address ?? null,
+  qualification: trainer.qualification ?? null,
+  specialization: trainer.specialization ?? null,
+  experienceYears: trainer.experienceYears ?? null,
+  employmentType: trainer.employmentType ?? null,
+  hireDate: trainer.hireDate ?? null,
+  notes: trainer.notes ?? null,
 });
 
 function failureOf(e: unknown): Failure | null {
@@ -268,7 +292,7 @@ function TrainerForm({
     mode: "onTouched",
     defaultValues: trainer ? toFormValues(trainer) : blankForm,
   });
-  const [name, photoUrl] = useWatch({ control, name: ["name", "photoUrl"] });
+  const [firstName, lastName, photoUrl] = useWatch({ control, name: ["firstName", "lastName", "photoUrl"] });
 
   const fieldError = (field: keyof TrainerFormInput) => {
     const key = errors[field]?.message;
@@ -321,13 +345,23 @@ function TrainerForm({
         </div>
         <Field
           inputClassName={controlClass}
-          id="trainer-name"
-          label={tForm("name")}
+          id="trainer-firstName"
+          label={tForm("firstName")}
           required
           autoComplete="off"
-          placeholder={tForm("namePlaceholder")}
-          error={fieldError("name")}
-          {...register("name")}
+          placeholder={tForm("firstNamePlaceholder")}
+          error={fieldError("firstName")}
+          {...register("firstName")}
+        />
+        <Field
+          inputClassName={controlClass}
+          id="trainer-lastName"
+          label={tForm("lastName")}
+          required
+          autoComplete="off"
+          placeholder={tForm("lastNamePlaceholder")}
+          error={fieldError("lastName")}
+          {...register("lastName")}
         />
         <ControlField
           id="trainer-category"
@@ -373,7 +407,8 @@ function TrainerForm({
 
       <FormSection title={tForm("sections.photo")}>
         <PhotoField
-          name={name}
+          firstName={firstName}
+          lastName={lastName}
           photoUrl={photoUrl}
           error={fieldError("photoUrl")}
           onChange={(url) => setValue("photoUrl", url, { shouldDirty: true })}
@@ -405,6 +440,132 @@ function TrainerForm({
           optional
           error={fieldError("credentials")}
           field={register("credentials")}
+        />
+      </FormSection>
+
+      <FormSection title={tForm("sections.details")}>
+        <Field
+          inputClassName={controlClass}
+          id="trainer-email"
+          label={tForm("email")}
+          optional
+          type="email"
+          placeholder={tForm("emailPlaceholder")}
+          error={fieldError("email")}
+          {...register("email")}
+        />
+        <Field
+          inputClassName={controlClass}
+          id="trainer-phone"
+          label={tForm("phone")}
+          optional
+          placeholder={tForm("phonePlaceholder")}
+          error={fieldError("phone")}
+          {...register("phone")}
+        />
+        <Field
+          inputClassName={controlClass}
+          id="trainer-qualification"
+          label={tForm("qualification")}
+          optional
+          placeholder={tForm("qualificationPlaceholder")}
+          error={fieldError("qualification")}
+          {...register("qualification")}
+        />
+        <Field
+          inputClassName={controlClass}
+          id="trainer-specialization"
+          label={tForm("specialization")}
+          optional
+          placeholder={tForm("specializationPlaceholder")}
+          error={fieldError("specialization")}
+          {...register("specialization")}
+        />
+        <Field
+          inputClassName={controlClass}
+          id="trainer-experienceYears"
+          label={tForm("experienceYears")}
+          optional
+          type="number"
+          placeholder={tForm("experienceYearsPlaceholder")}
+          error={fieldError("experienceYears")}
+          {...register("experienceYears", { valueAsNumber: true })}
+        />
+        <ControlField
+          id="trainer-employmentType"
+          label={tForm("employmentType")}
+          optional
+          error={fieldError("employmentType")}
+        >
+          {(describedBy) => (
+            <select
+              id="trainer-employmentType"
+              aria-describedby={describedBy}
+              aria-invalid={errors.employmentType ? true : undefined}
+              className={controlClass}
+              {...register("employmentType")}
+            >
+              <option value="">{tForm("selectEmploymentType")}</option>
+              <option value="FULL_TIME">Full Time</option>
+              <option value="PART_TIME">Part Time</option>
+              <option value="CONTRACT">Contract</option>
+            </select>
+          )}
+        </ControlField>
+        <Field
+          inputClassName={controlClass}
+          id="trainer-hireDate"
+          label={tForm("hireDate")}
+          optional
+          type="date"
+          error={fieldError("hireDate")}
+          {...register("hireDate")}
+        />
+        <Field
+          inputClassName={controlClass}
+          id="trainer-dateOfBirth"
+          label={tForm("dateOfBirth")}
+          optional
+          type="date"
+          error={fieldError("dateOfBirth")}
+          {...register("dateOfBirth")}
+        />
+        <ControlField
+          id="trainer-gender"
+          label={tForm("gender")}
+          optional
+          error={fieldError("gender")}
+        >
+          {(describedBy) => (
+            <select
+              id="trainer-gender"
+              aria-describedby={describedBy}
+              aria-invalid={errors.gender ? true : undefined}
+              className={controlClass}
+              {...register("gender")}
+            >
+              <option value="">{tForm("selectGender")}</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+              <option value="other">Other</option>
+            </select>
+          )}
+        </ControlField>
+        <TextArea
+          id="trainer-address"
+          label={tForm("address")}
+          optional
+          rows={2}
+          error={fieldError("address")}
+          field={register("address")}
+        />
+        <TextArea
+          id="trainer-notes"
+          label={tForm("notes")}
+          optional
+          rows={3}
+          error={fieldError("notes")}
+          field={register("notes")}
         />
       </FormSection>
 
@@ -513,13 +674,15 @@ type PhotoStatus =
 
 /** Photo picker: checks type and size, uploads through a presigned URL, then sets photoUrl. */
 function PhotoField({
-  name,
+  firstName,
+  lastName,
   photoUrl,
   error,
   onChange,
   onUploading,
 }: {
-  name: string;
+  firstName: string;
+  lastName: string;
   photoUrl: string | null;
   error?: string;
   onChange: (url: string | null) => void;
@@ -556,7 +719,7 @@ function PhotoField({
 
   return (
     <div className="flex flex-wrap items-start gap-5 md:col-span-2">
-      <TrainerAvatar trainer={{ name, photoUrl }} className="aspect-[4/5] w-28 text-xl" />
+      <TrainerAvatar trainer={{ name: `${firstName} ${lastName}`.trim() || "Trainer", photoUrl }} className="aspect-[4/5] w-28 text-xl" />
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-wrap gap-2">
           <label
