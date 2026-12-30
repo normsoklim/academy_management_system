@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { COURSE_CATEGORIES, COURSE_LEVELS } from "../../courses/code";
 import { dollarsToCents } from "../../settings/schema";
 
 // The same rules as the server (PUT draft). The messages are keys of Admin.courseEditor.errors.
@@ -32,7 +33,13 @@ export type FieldError =
   | "videoSize"
   | "fileType"
   | "fileSize"
-  | "fileLimit";
+  | "fileLimit"
+  | "categoryRequired"
+  | "levelRequired"
+  | "languageRequired"
+  | "descriptionRequired"
+  | "descriptionTooLong"
+  | "trainerInvalid";
 
 export const draftSchema = z.object({
   modules: z.array(
@@ -72,6 +79,24 @@ export const saleFormSchema = z
     unit,
     passEligible: z.boolean(),
   })
+  .refine(fits, tooLong);
+
+const courseFields = {
+  title: text(120, "title"),
+  category: z.enum(COURSE_CATEGORIES, "categoryRequired"),
+  level: z.enum(COURSE_LEVELS, "levelRequired"),
+  language: z.enum(["km", "en"], "languageRequired"),
+  description: z.string().trim().min(1, "descriptionRequired").max(500, "descriptionTooLong"),
+};
+/** POST /online-courses. `trainerId` null is a team of the Academy. */
+export const newCourseSchema = saleSchema.extend({
+  ...courseFields,
+  trainerId: z.string("trainerInvalid").min(1, "trainerInvalid").nullable(),
+});
+export type NewCourseInput = z.output<typeof newCourseSchema>;
+/** The same, as typed in the form: `trainerId` is empty for the Academy team. */
+export const newCourseFormSchema = z
+  .object({ ...saleFormSchema.shape, ...courseFields, trainerId: z.string() })
   .refine(fits, tooLong);
 
 /** By file name: a browser often does not know the type of an Office file. No macro files. */

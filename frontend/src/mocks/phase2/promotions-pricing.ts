@@ -1,4 +1,5 @@
 import type { Promotion, PromotionState } from "@/features/admin/promotions/api";
+import type { PromoCode } from "@/features/admin/promotions/codes";
 import { coversOnline } from "@/features/admin/promotions/schema";
 import type { Quote, QuoteDiscount } from "@/lib/api/phase2";
 
@@ -200,4 +201,39 @@ export function priceOnline({
     promotions: promotions.filter((p) => coversOnline(p.type)),
   }) as Quote; // "quote_required" starts at 20 attendees.
   return { ...quote, kind: "online_course" };
+}
+
+/**
+ * A discount code on a priced online course. It never combines: it counts only when it takes off
+ * more than all other discounts together. Null when it does not.
+ */
+export function withCode(
+  quote: Quote,
+  { code, percentOff, amountOffCents }: Pick<PromoCode, "code" | "percentOff" | "amountOffCents">,
+): Quote | null {
+  const price = quote.subtotalCents;
+  const amountCents = Math.min(price, amountOffCents ?? percentOf(price, percentOff!));
+  if (amountCents <= quote.discountCents) return null;
+  const totalCents = price - amountCents;
+  return {
+    ...quote,
+    // An online course is one line.
+    lines: [{ ...quote.lines[0]!, discountCents: amountCents, totalCents }],
+    discountCents: amountCents,
+    totalCents,
+    discounts: [
+      ...quote.discounts.map((d) =>
+        d.applied ? { ...d, applied: false, reason: "lower_than_applied" as const } : d,
+      ),
+      {
+        source: "code",
+        promotionId: code,
+        name: code,
+        percentOff,
+        amountCents,
+        applied: true,
+        reason: null,
+      },
+    ],
+  };
 }

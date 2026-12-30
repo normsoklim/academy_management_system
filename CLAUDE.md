@@ -86,7 +86,7 @@ cd frontend && pnpm test:e2e         # Playwright
 
 In scope: batches and sessions, trainer portal, membership, payments, invoices, refunds, promotions, group registration, attendance, certificates and QR verification, Finance, settings and audit log screens.
 
-Phase 3 (D58): only the 14 screens of the online LMS canvas, on mocks, behind `NEXT_PUBLIC_FEATURE_LMS`.
+Phase 3: the 14 screens of the online LMS canvas (D58) and the five parts in D59 (unpublishing, new courses, progress of one student, reports, discount codes), on mocks, behind `NEXT_PUBLIC_FEATURE_LMS`.
 
 Do not build: other Phase 3 work; Management dashboards, corporate portal, marketing automation or recommendations (Phase 4); native apps.
 

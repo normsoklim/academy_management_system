@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api/client";
-import { fetchAllPages, type Person } from "@/lib/api/phase2";
+import { fetchAllPages, queryString, type Person } from "@/lib/api/phase2";
 
 export type Reconciliation = {
   id: string;
@@ -59,3 +59,22 @@ export const resolveMismatch = (id: string, mismatchId: string, note: string) =>
     `${base}/${encodeURIComponent(id)}/mismatches/${encodeURIComponent(mismatchId)}/resolve`,
     { method: "POST", body: JSON.stringify({ note }) },
   );
+
+export type IncomeRow = {
+  sold: number;
+  paidCents: number;
+  refundedCents: number;
+  netCents: number;
+  /** Of the net of both. Null when that total is not positive. */
+  sharePercent: number | null;
+};
+// GET /api/reports/online-income (D59 draft).
+export type OnlineIncome = {
+  single: IncomeRow;
+  pass: IncomeRow;
+  byPeriod: { period: string; singleNetCents: number; passNetCents: number }[];
+  byCourse: { code: string; title: string; sold: number; netCents: number }[];
+};
+
+export const getOnlineIncome = (filters: { from: string; to: string; groupBy: string }) =>
+  apiFetch<OnlineIncome>(`/reports/online-income${queryString(filters)}`);

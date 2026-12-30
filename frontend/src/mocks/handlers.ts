@@ -85,6 +85,7 @@ import {
   ordersStore,
   type StoredOrder,
 } from "./phase2/checkout-store";
+import { reservedCodes } from "./phase2/published";
 import { publicSeatFields } from "./phase2/public-seats";
 import { REGISTRATION_STORE, readRegistrations, writeRegistrations } from "./registrations-store";
 import { cancelInvitation, findTrainerAccount } from "./phase2/invitations";
@@ -589,7 +590,7 @@ const adminCoursesHandlers = [
     ) {
       return HttpResponse.json({ code: "invalid_query" }, { status: 400 });
     }
-    const existingCodes = (await readCourses()).map((course) => course.code);
+    const existingCodes = await reservedCodes();
     return HttpResponse.json({
       code: nextCourseCode({ existingCodes, category, level, part, year }),
     });
@@ -620,7 +621,7 @@ const adminCoursesHandlers = [
       ...body,
       id: `crs-2026-${String(nextId).padStart(5, "0")}`,
       code: nextCourseCode({
-        existingCodes: all.map((c) => c.code),
+        existingCodes: await reservedCodes(),
         category: body.category,
         level: body.level,
         part: body.part,
@@ -645,7 +646,8 @@ const adminCoursesHandlers = [
     if (bad) return bad;
     if (!body) return HttpResponse.json({ code: "invalid_body" }, { status: 400 });
     await delay(500);
-    return updateCourse(String(params.id), (course, all) => {
+    const existingCodes = await reservedCodes();
+    return updateCourse(String(params.id), (course) => {
       if (!canEditCourse(role, course.status)) return forbidden();
       if (course.status !== "draft" && !sameIdentity(body, course)) {
         return HttpResponse.json({ code: "code_locked" }, { status: 409 });
@@ -657,7 +659,7 @@ const adminCoursesHandlers = [
       const code =
         course.status === "draft" && identityChanged
           ? nextCourseCode({
-              existingCodes: all.map((c) => c.code),
+              existingCodes,
               category: body.category,
               level: body.level,
               part: body.part,

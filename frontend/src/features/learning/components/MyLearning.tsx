@@ -223,7 +223,7 @@ function CourseRow({ course, pass }: { course: LearningCourse; pass: LearningPas
     ? [stepHref(course.code, next), t(isStarted(course) ? "resume" : "start")]
     : course.certificate.status === "issued"
       ? ["/learn/certificates", t("viewCertificate")]
-      : locked
+      : locked && course.published
         ? [`/learn/courses/${course.code}`, t("getAccess")]
         : [];
   const ways = access.map(({ source, expiresAt }) =>

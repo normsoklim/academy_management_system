@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { AdminPaymentDetail } from "@/lib/api/phase2";
 
 import { compareWithProvider, parseProviderCsv } from "./compare";
-import { buildFinanceReport, parseFinanceFilters } from "./report";
+import { buildFinanceReport, buildOnlineIncome, parseFinanceFilters } from "./report";
 
 const payment = (over: Partial<AdminPaymentDetail>) =>
   ({
@@ -147,5 +147,46 @@ describe("provider report", () => {
       ["REF-9", "missing_here"],
     ]);
     expect(result).toMatchObject({ ourTotalCents: 12000, providerTotalCents: 8450 });
+  });
+});
+
+describe("buildOnlineIncome", () => {
+  const filters = parseFinanceFilters(new URLSearchParams());
+
+  it("splits the shares of net to 100", () => {
+    const income = buildOnlineIncome(
+      [
+        payment({ type: "online_course", amountCents: 1000 }),
+        payment({ id: "pay-2", type: "learning_pass", courseCode: null, amountCents: 2000 }),
+        payment({ id: "pay-3" }),
+      ],
+      filters,
+    );
+    expect(income.single).toMatchObject({ sold: 1, netCents: 1000, sharePercent: 33 });
+    expect(income.pass).toMatchObject({ sold: 1, netCents: 2000, sharePercent: 67 });
+  });
+
+  it("has no share when the net is not positive", () => {
+    const income = buildOnlineIncome(
+      [payment({ type: "online_course", refunds: [refund(4000, "2026-12-02T03:00:00Z")] })],
+      filters,
+    );
+    expect(income.single.sharePercent).toBeNull();
+    expect(income.pass.sharePercent).toBeNull();
+    // Only the refund of an older pass falls in these dates.
+    const december = buildOnlineIncome(
+      [
+        payment({ type: "online_course", amountCents: 9000, paidAt: "2026-12-05T03:00:00Z" }),
+        payment({
+          id: "pay-2",
+          type: "learning_pass",
+          paidAt: "2026-11-05T03:00:00Z",
+          refunds: [refund(1000, "2026-12-02T03:00:00Z")],
+        }),
+      ],
+      { ...filters, from: "2026-12-01", to: "2026-12-31" },
+    );
+    expect(december.pass.netCents).toBe(-1000);
+    expect(december.single.sharePercent).toBeNull();
   });
 });

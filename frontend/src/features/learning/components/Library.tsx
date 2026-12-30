@@ -174,7 +174,7 @@ function CourseCard({ course, passSold }: { course: LibraryCourse; passSold: boo
         ? t("steps", countSteps(modules))
         : open
           ? t("notStarted")
-          : passSold
+          : passSold && course.published
             ? t(course.passEligible ? "orPass" : "notInPass")
             : null;
   const { hours, minutes } = hoursMinutes(course.durationSeconds);
@@ -208,7 +208,7 @@ function CourseCard({ course, passSold }: { course: LibraryCourse; passSold: boo
         </p>
         <div className="mt-auto flex items-center justify-between gap-3 pt-[22px]">
           <p className="text-[15px] leading-[1.35]">
-            {locked === "revoked" ? null : (
+            {locked === "revoked" || (!open && !course.published) ? null : (
               <>
                 <strong
                   className={open ? "text-base leading-[1.35] text-lms-green" : "text-[22px]"}

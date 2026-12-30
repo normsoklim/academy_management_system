@@ -1,8 +1,10 @@
 import { getTranslations } from "next-intl/server";
 
+import { features } from "@/lib/features";
+
 import { catalogHref, catalogItems, paginate, parseCatalogQuery, type RawParams } from "../query";
 import { CategoryBar, EmptyState, Pagination, Toolbar } from "./Controls";
-import { CoursePrices } from "./CoursePrice";
+import { CoursePrices, OfferedItem } from "./CoursePrice";
 import { CourseCard, CourseRow } from "./CourseViews";
 import { FilterForm } from "./FilterForm";
 import { FilterSheet } from "./FilterSheet";
@@ -33,29 +35,31 @@ export async function CatalogResults({ searchParams }: { searchParams: Promise<R
           </div>
           <h2 className="sr-only">{t("results")}</h2>
           <Toolbar q={q} total={total} />
+          {/* With video courses every page is read: an unpublished one is only known to be gone
+              when it is on none of them. shortcut: the list and its count are built from the static
+              catalog, load them from the API when it serves the list (T3.8). */}
           {items.length ? (
-            <CoursePrices path={catalogHref(q, { page, view: "grid" })}>
+            <CoursePrices
+              path={features.lms ? "/courses" : catalogHref(q, { page, view: "grid" })}
+              allPages={features.lms}
+            >
               <ul
                 aria-label={t("results")}
                 className={
                   grid ? "grid gap-[22px] sm:grid-cols-2 xl:grid-cols-3" : "flex flex-col gap-3.5"
                 }
               >
-                {items.map((c) => (
-                  <li key={c.code}>
-                    {c.mode === "online_video" ? (
-                      grid ? (
-                        <VideoCard course={c} />
-                      ) : (
-                        <VideoRow course={c} />
-                      )
-                    ) : grid ? (
-                      <CourseCard course={c} />
-                    ) : (
-                      <CourseRow course={c} />
-                    )}
-                  </li>
-                ))}
+                {items.map((c) =>
+                  c.mode === "online_video" ? (
+                    <OfferedItem key={c.code} code={c.code}>
+                      {grid ? <VideoCard course={c} /> : <VideoRow course={c} />}
+                    </OfferedItem>
+                  ) : (
+                    <li key={c.code}>
+                      {grid ? <CourseCard course={c} /> : <CourseRow course={c} />}
+                    </li>
+                  ),
+                )}
               </ul>
             </CoursePrices>
           ) : (

@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 
 import { AttendanceReport } from "./AttendanceReport";
 import { CertificatesReport } from "./CertificatesReport";
+import { LearningReport } from "./LearningReport";
 import {
   parseReportFilters,
   reportPresets,
@@ -236,7 +237,7 @@ export function ReportsScreen() {
       <AdminPageHeader title={t("nav.reports")} subtitle={t("sections.reports")} />
 
       {views.length > 1 ? (
-        // Four views are wider than a phone, so the switch scrolls on its own.
+        // The views are wider than a phone, so the switch scrolls on its own.
         <div className="max-w-full overflow-x-auto">
           <ViewSwitch
             label={tRep("views.label")}
@@ -332,6 +333,8 @@ export function ReportsScreen() {
         <CertificatesReport filters={filters} />
       ) : view === "memberships" ? (
         <MembershipsReport filters={filters} />
+      ) : view === "learning" ? (
+        <LearningReport filters={filters} />
       ) : state.status === "error" ? (
         <div className={cn(ADMIN_PANEL, "border-destructive/40 p-6 md:p-8")}>
           <div className="flex items-start gap-3">

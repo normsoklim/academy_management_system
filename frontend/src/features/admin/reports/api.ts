@@ -38,3 +38,27 @@ export function getAttendanceReport({
   );
   return apiFetch<AttendanceReport>(`/reports/students/overview?${query}`);
 }
+
+type LearningCounts = {
+  activeLearners: number;
+  lessonsFinished: number;
+  quizTries: number;
+  coursesFinished: number;
+};
+
+// GET /api/reports/learning (D59 draft).
+export type LearningReport = {
+  summary: LearningCounts & { quizPassPercent: number | null };
+  byPeriod: (LearningCounts & { period: string })[];
+  byCourse: (LearningCounts & {
+    code: string;
+    title: string;
+    category: CourseCategory;
+    quizPassPercent: number | null;
+  })[];
+};
+
+export function getLearningReport(filters: ReportFilters) {
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
+  return apiFetch<LearningReport>(`/reports/learning?${query}`);
+}

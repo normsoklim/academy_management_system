@@ -12,6 +12,7 @@ import { accessGrants } from "./access-grants";
 import { settleAndClose } from "./checkout";
 import { inReview, isAttemptOf, oneAtATime, ordersStore, paymentsStore } from "./checkout-store";
 import { boughtBy, extend, passAfter } from "./learning-orders";
+import { allCourses, liveCourseOf } from "./published";
 import { fieldErrors, pageOf, problem, recordAudit, requirePermission } from "./store";
 
 const DAY_MS = 86_400_000;
@@ -104,21 +105,23 @@ async function boughtRows(): Promise<Row[]> {
 }
 
 /** One row for each course given by hand, newest first. */
-const givenRows = async () =>
-  (await accessGrants.read())
+const givenRows = async () => {
+  const courses = await allCourses();
+  return (await accessGrants.read())
     .toReversed()
     .map(({ id, studentId, studentName, courseCode, until }): Row => ({
       id,
       studentId,
       studentName,
       courseCode,
-      title: course(courseCode).title,
+      title: courses.find((c) => c.code === courseCode)!.title,
       until,
       paidBy: null,
       open: until === null || Date.parse(until) > Date.now(),
       waiting: false,
       paymentId: null,
     }));
+};
 
 async function accessRows() {
   const changes = await accessChanges.read();
@@ -150,7 +153,7 @@ async function accessRows() {
     },
   );
 }
-const accessList = async () => (await accessRows()).map((r) => r.access);
+export const accessList = async () => (await accessRows()).map((r) => r.access);
 
 /** Money that already arrived is recorded; after that the pay link takes no more. */
 async function closeOrders(id: string) {
@@ -232,8 +235,8 @@ export const courseAccessHandlers: RequestHandler[] = [
         (s) => s.studentId === input.studentId,
       );
       if (!student) return problem(404, "student_not_found");
-      if (!catalog.some((c) => c.code === input.courseCode))
-        return problem(404, "course_not_found");
+      // Also an unpublished one, but not a new course: it has nothing to open yet.
+      if (!(await liveCourseOf(input.courseCode))) return problem(404, "course_not_found");
       const { email, studentId, name: studentName } = student;
       const boughtId = accessId(email, input.courseCode);
       // shortcut: every sample student account shares one student id, so a purchase by any of them

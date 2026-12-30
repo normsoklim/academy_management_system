@@ -15,6 +15,7 @@ import {
   type StoredOrder,
 } from "./checkout-store";
 import { addMonth } from "./memberships";
+import { problem } from "./store";
 
 // Buying online courses and the learning pass (P3.0-07e). Access is worked out from the paid orders,
 // so an approval or a refund by the Accountant changes it with nothing else to update.
@@ -47,6 +48,9 @@ const appliedIds = (quote: Quote) =>
     .map((d) => d.promotionId ?? d.source)
     .sort()
     .join();
+
+const codeOf = (quote: Quote) =>
+  quote.discounts.find((d) => d.applied && d.source === "code")?.promotionId ?? null;
 
 export type Bought = {
   code: string;
@@ -213,13 +217,15 @@ export type Purchase = {
 /**
  * The order to pay, made once: a second call gives the open one, and the one Finance still checks.
  * `offer` runs after the open payments were settled, and answers with an error when there is
- * nothing to buy.
+ * nothing to buy, or "keep" when it is not sold any more and only an order made before stays.
+ * `offer` gets the discount code of the open order; `asked` is the code the student sent.
  */
 export const learningOrder = async (
   me: { id: string; name: string; email: string },
   kind: Kind,
   courseCode: string | null,
-  offer: () => Promise<Purchase | Response>,
+  offer: (openCode: string | null) => Promise<Purchase | Response | "keep">,
+  asked?: string | null,
 ): Promise<{ payToken: string | null; created: boolean } | Response> => {
   await settleDueOrders();
   return oneAtATime(async () => {
@@ -236,10 +242,16 @@ export const learningOrder = async (
           !o.closed && attempts(o).every((p) => p.status === "pending" || p.status === "expired"),
       );
     const same = open && { payToken: open.payToken, created: false };
+    const applied = open ? codeOf(open.quote) : null;
+    // The price of this order stays, so another code cannot be taken.
+    const unchanged = (why = "payment_started") =>
+      asked === undefined || asked === applied ? same! : problem(409, why);
     // A payment that ran out does not hold the old price: every page shows today's.
-    if (open && attempts(open).some((p) => p.status !== "expired")) return same!;
+    if (open && attempts(open).some((p) => p.status !== "expired")) return unchanged();
 
-    const wanted = await offer();
+    const wanted = await offer(applied);
+    if (wanted === "keep")
+      return open ? unchanged("course_unavailable") : problem(404, "course_not_found");
     if (wanted instanceof Response) return wanted;
     const { title, quote, accessPeriod, payBy } = wanted;
     const samePeriod =

@@ -40,7 +40,14 @@ export function SaleTab({
     <section className={cn(ADMIN_PANEL, "max-w-3xl rounded-[20px] p-4 sm:p-7")}>
       <h2 className="text-[22px] font-bold">{t("title")}</h2>
       <p className="mt-2 text-admin-muted">{t(canEditSale ? "form.intro" : "adminOnly")}</p>
-      {canEditSale ? <SaleForm code={course.code} sale={sale} onSaved={onSaved} /> : null}
+      {canEditSale ? (
+        <SaleForm
+          code={course.code}
+          published={course.availability === "published"}
+          sale={sale}
+          onSaved={onSaved}
+        />
+      ) : null}
       <dl className="mt-5">
         {rows.map(([key, value]) => (
           <div
@@ -63,12 +70,27 @@ const typed = ({ priceCents, accessPeriod, passEligible }: CourseSale) => ({
   passEligible,
 });
 
+/** What the form's schema gives, as the API takes it. */
+export const toSale = ({
+  price,
+  count,
+  unit,
+  passEligible,
+}: z.output<typeof saleFormSchema>): CourseSale => ({
+  priceCents: price,
+  accessPeriod: { count, unit },
+  passEligible,
+});
+
 function SaleForm({
   code,
+  published,
   sale,
   onSaved,
 }: {
   code: string;
+  /** Learners can find the course now. */
+  published: boolean;
   sale: CourseSale;
   onSaved: (course: StudioCourseDetail) => void;
 }) {
@@ -88,14 +110,10 @@ function SaleForm({
   const inPass = useWatch({ control, name: "passEligible" });
   useLeaveGuard(isDirty, tEditor("leave"));
 
-  const submit = handleSubmit(async ({ price, count, unit, passEligible }) => {
+  const submit = handleSubmit(async (values) => {
     setResult(undefined);
     try {
-      const { course } = await saveSale(code, {
-        priceCents: price,
-        accessPeriod: { count, unit },
-        passEligible,
-      });
+      const { course } = await saveSale(code, toSale(values));
       reset(typed(course.sale));
       onSaved(course);
       setResult("saved");
@@ -140,7 +158,7 @@ function SaleForm({
             <input
               id="sale-count"
               inputMode="numeric"
-              aria-describedby={describedBy}
+              aria-describedby={`sale-count-about ${describedBy ?? ""}`}
               aria-invalid={errors.count ? true : undefined}
               className={controlClass}
               {...register("count")}
@@ -156,6 +174,9 @@ function SaleForm({
           )}
         </ControlField>
       </div>
+      <p id="sale-count-about" className="mt-2 text-[12px] leading-relaxed text-admin-muted">
+        {t("countHint")}
+      </p>
       <label className="mt-4 flex min-h-12 cursor-pointer items-center gap-3">
         <Checkbox className="size-[22px]" {...register("passEligible")} />
         {t("pass")}
@@ -174,7 +195,7 @@ function SaleForm({
           {t(isSubmitting ? "saving" : "save")}
         </Button>
         <p role="status" className="text-sm font-semibold text-status-open">
-          {result === "saved" ? t("saved") : null}
+          {result === "saved" ? t(published ? "saved" : "savedOffline") : null}
         </p>
       </div>
       {result && result !== "saved" ? (

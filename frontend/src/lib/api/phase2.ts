@@ -38,7 +38,14 @@ export type QuoteLine = {
   discountCents: number;
   totalCents: number;
 };
-export type DiscountSource = "member" | "early_bird" | "fifty_off" | "buy_one_get_one" | "group";
+/** `code`: a discount code on a single online course, with the code itself in `promotionId`. */
+export type DiscountSource =
+  | "member"
+  | "early_bird"
+  | "fifty_off"
+  | "buy_one_get_one"
+  | "group"
+  | "code";
 export type QuoteDiscount = {
   source: DiscountSource;
   promotionId: string | null;
@@ -137,7 +144,7 @@ export type CoursePrice = {
   memberPriceCents: number | null;
   yourPriceCents: number;
   promotion: {
-    type: QuoteDiscount["source"];
+    type: Exclude<DiscountSource, "code">;
     name: string;
     percentOff: number | null;
     endsAt: string;

@@ -275,4 +275,12 @@ describe("reportViews", () => {
     ]);
     expect(reportViews(on, "coordinator")).toEqual(["registrations", "attendance", "certificates"]);
   });
+
+  it("adds learning activity with the LMS flag, for academy.manage", () => {
+    expect(reportViews({ ...off, lms: true }, "coordinator")).toEqual([
+      "registrations",
+      "learning",
+    ]);
+    expect(reportViews({ ...off, lms: true }, "finance")).toEqual(["registrations"]);
+  });
 });

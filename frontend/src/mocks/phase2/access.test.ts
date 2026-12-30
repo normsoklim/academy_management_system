@@ -79,6 +79,9 @@ const rules: [endpoint: string, allowed: Caller[]][] = [
 
   // A trainer's own courses only: studio.test.ts.
   ["GET /api/v1/online-courses", marking],
+  ["POST /api/v1/online-courses", admin],
+  ["POST /api/v1/online-courses/:code/publish", operations],
+  ["POST /api/v1/online-courses/:code/unpublish", operations],
   ["GET /api/v1/online-courses/:code", marking],
   ["PUT /api/v1/online-courses/:code/draft", marking],
   ["PUT /api/v1/online-courses/:code/sale", admin],
@@ -87,6 +90,10 @@ const rules: [endpoint: string, allowed: Caller[]][] = [
   ["POST /api/v1/online-courses/:code/files", marking],
   ["GET /api/v1/online-courses/:code/files/:fileId", marking],
   ["GET /api/v1/online-courses/:code/results", marking],
+  ["GET /api/v1/online-courses/:code/students", marking],
+  ["GET /api/v1/online-courses/:code/students/:studentId", marking],
+  ["GET /api/v1/reports/learning", operations],
+  ["GET /api/v1/reports/online-income", financeRead],
   ["POST /api/v1/online-courses/:code/review", operations],
   ["GET /api/v1/course-access", admin],
   ["POST /api/v1/course-access", admin],

@@ -10,15 +10,38 @@ import {
   formatOf,
   MAX_FILE_BYTES,
   MAX_FILES,
+  newCourseSchema,
   saleSchema,
 } from "@/features/admin/online-courses/editor/schema";
-import { catalog } from "@/features/learning/data";
+import { nextCourseCode, parseCourseCode } from "@/features/admin/courses/code";
+import { cambodiaDay } from "@/features/admin/registrations/rules";
+import type { CatalogCourse } from "@/features/learning/data";
 import { can } from "@/lib/auth/permissions";
 
 import { readTrainers } from "../trainers-store";
-import { publish, publishedVersion, saleOf, setSale } from "./published";
+import {
+  addCourse,
+  allCourses,
+  availabilityOf,
+  courseOf,
+  defaultRules,
+  freeIdOf,
+  publish,
+  publishedVersion,
+  reservedCodes,
+  saleOf,
+  setSale,
+  setUnpublished,
+} from "./published";
 import { sampleFile } from "./sample-file";
-import { fieldErrors, mockStore, problem, recordAudit, requirePermission } from "./store";
+import {
+  fieldErrors,
+  mockStore,
+  problem,
+  recordAudit,
+  requirePermission,
+  textError,
+} from "./store";
 import { changesBetween } from "./studio-changes";
 import {
   daysToFinish,
@@ -61,8 +84,6 @@ function liveStep({ addedAt, ...step }: StoredStep) {
 
 type Me = Exclude<Awaited<ReturnType<typeof requirePermission>>, Response>;
 type Cookies = Parameters<typeof requirePermission>[0];
-const courseOf = (code: string) => catalog.find((c) => c.code === code)!;
-const freeId = (code: string) => courseOf(code).syllabus[0]!.steps[0]!.id;
 
 /** A draft stored before quizzes had a time limit has none. */
 const withRules = <T extends { rules: StoredCourse["rules"] }>(course: T): T => ({
@@ -71,15 +92,17 @@ const withRules = <T extends { rules: StoredCourse["rules"] }>(course: T): T => 
 });
 
 /** A trainer account is linked to its TRN- profile by name, as in trainer.ts. */
-async function visibleTo(me: Me) {
+export async function visibleTo(me: Me) {
   const all = (await studioStore.read()).map(withRules);
   if (me.role !== "trainer") return { all, mine: all };
   const id = (await readTrainers()).find((t) => t.name === me.name)?.id;
-  return { all, mine: all.filter((c) => id && courseOf(c.code).trainer.id === id) };
+  const own = (await allCourses()).filter((c) => id && c.trainer.id === id).map((c) => c.code);
+  return { all, mine: all.filter((c) => own.includes(c.code)) };
 }
 
-function summary(me: Me, stored: StoredCourse) {
-  const { code, title, category, trainer } = courseOf(stored.code);
+async function summary(me: Me, stored: StoredCourse) {
+  const { code, title, category, trainer } = (await courseOf(stored.code))!;
+  const availability = await availabilityOf(code);
   const { state, submitted, sentBack, version } = stored;
   return {
     code,
@@ -87,23 +110,27 @@ function summary(me: Me, stored: StoredCourse) {
     category,
     trainer,
     state,
-    ...numbers[code]!,
-    averageQuizPercent: averageOf(results(code).quizzes),
+    availability,
+    ...(numbers[code] ?? nobody),
+    averageQuizPercent: averageOf((await results(stored)).quizzes),
     submitted,
     sentBack,
     version,
     canEdit: state !== "in_review",
     canReview: state === "in_review" && can(me.role, "online.review"),
+    canPublish: availability !== "new" && can(me.role, "online.review"),
   };
 }
 
 async function detail(me: Me, stored: StoredCourse): Promise<StudioCourseDetail> {
-  const course = courseOf(stored.code);
+  const course = (await courseOf(stored.code))!;
+  const freeId = await freeIdOf(stored.code);
+  const steps = stored.modules.flatMap((m) => m.steps);
   return {
-    ...summary(me, stored),
+    ...(await summary(me, stored)),
     modules: stored.modules.map((m) => ({
       ...m,
-      steps: m.steps.map((s) => ({ ...liveStep(s), free: s.id === freeId(stored.code) })),
+      steps: m.steps.map((s) => ({ ...liveStep(s), free: s.id === freeId })),
     })),
     quizzes: stored.quizzes,
     rules: stored.rules,
@@ -111,8 +138,8 @@ async function detail(me: Me, stored: StoredCourse): Promise<StudioCourseDetail>
     sale: {
       ...(await saleOf(stored.code)),
       freePreview:
-        stored.modules.flatMap((m) => m.steps).find((s) => s.id === freeId(stored.code))?.title ??
-        null,
+        // A new course: its first lesson, once it is approved.
+        steps.find((s) => (freeId ? s.id === freeId : s.kind === "lesson"))?.title ?? null,
     },
     canEditSale: can(me.role, "online.sale"),
   };
@@ -122,7 +149,7 @@ const periodText = ({ count, unit }: CourseSale["accessPeriod"]) =>
   `${count} ${unit}${count === 1 ? "" : "s"}`;
 
 /** Finds the course for this person, or returns the error. */
-async function found(
+export async function found(
   cookies: Cookies,
   code: unknown,
   permission: "online.edit" | "online.review" | "online.sale",
@@ -183,7 +210,11 @@ const textKey = (value: string, max: number, field: "title" | "text" | "option")
   !value.trim() ? `${field}Required` : value.trim().length > max ? `${field}TooLong` : null;
 const unique = (values: string[]) => new Set(values).size === values.length;
 
-function draftErrors(course: StoredCourse, draft: z.infer<typeof draftBody>) {
+function draftErrors(
+  course: StoredCourse,
+  draft: z.infer<typeof draftBody>,
+  freeId: string | null,
+) {
   const errors: Record<string, string> = {};
   const add = (field: string, key: string | null) => {
     if (key) errors[field] ??= key;
@@ -197,7 +228,7 @@ function draftErrors(course: StoredCourse, draft: z.infer<typeof draftBody>) {
   if (!unique(ids) || ids.some((i) => !i.startsWith("new-") && !known.has(i)))
     add("modules", "modulesInvalid");
   // Lessons and quizzes may be left out, which removes them, but not the final quiz or the free one.
-  const must = steps.filter((s) => s.final || s.id === freeId(course.code));
+  const must = steps.filter((s) => s.final || s.id === freeId);
   if (
     !unique(sent) ||
     sent.some((s) => !isNew(s) && !steps.some((old) => old.id === s)) ||
@@ -248,9 +279,19 @@ function averageOf(quizzes: CourseResults["quizzes"]) {
   return attempts ? Math.round(points / attempts) : null;
 }
 
-function results(code: string): CourseResults {
-  const course = courseOf(code);
-  const { learners, finished } = numbers[code]!;
+// shortcut: a course without design numbers counts nobody, also once someone has it; the API counts.
+const nobody = { learners: 0, finished: 0 };
+
+async function results(stored: StoredCourse): Promise<CourseResults> {
+  const { code } = stored;
+  const { title, syllabus } = (await courseOf(code))!;
+  // A course made here has its lessons only in the studio.
+  const modules: {
+    title: string;
+    steps: Pick<StoredStep, "id" | "kind" | "title" | "durationSeconds">[];
+  }[] = syllabus.length ? syllabus : stored.modules;
+  const course = { title, syllabus: modules };
+  const { learners, finished } = numbers[code] ?? nobody;
   const ai = code === "AI2601-201" ? aiResults : null;
   const all = course.syllabus.flatMap((m) => m.steps);
   // One number for each step, falling evenly to the people who finished the course.
@@ -262,7 +303,7 @@ function results(code: string): CourseResults {
   const quizzes = all.flatMap((step, i) => {
     if (step.kind !== "quiz") return [];
     const n = all.slice(0, i).filter((s) => s.kind === "quiz").length;
-    const took = ai?.took[n] ?? done[i - 1]!;
+    const took = ai?.took[n] ?? done[i - 1] ?? learners;
     const passedFirstTry = ai?.passedFirstTry[n] ?? Math.round(done[i]! * 0.8);
     return [
       {
@@ -315,7 +356,7 @@ function results(code: string): CourseResults {
 }
 
 const seedQuestion = (code: string, quiz: string) =>
-  originals.find((c) => c.code === code)!.quizzes[quiz]?.[0]?.text ?? null;
+  originals.find((c) => c.code === code)?.quizzes[quiz]?.[0]?.text ?? null;
 
 // The numbers of the design, in course order.
 const aiResults = {
@@ -341,15 +382,118 @@ type VideoBody = {
 const json = async (request: Request) =>
   ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
 
+/** What a new course starts with: one module that holds the final quiz, still without questions. */
+const firstDraft = (code: string): StoredCourse => ({
+  code,
+  state: "editing",
+  submitted: null,
+  sentBack: null,
+  version: 1,
+  modules: [
+    {
+      id: `mod-${crypto.randomUUID()}`,
+      title: "Module 1",
+      steps: [
+        {
+          id: "final-quiz",
+          kind: "quiz",
+          title: "Final quiz",
+          durationSeconds: 0,
+          final: true,
+          video: null,
+          missingCaptions: [],
+          files: [],
+        },
+      ],
+    },
+  ],
+  quizzes: { "final-quiz": [] },
+  rules: defaultRules,
+});
+
+const change = (action: "publish" | "unpublish") =>
+  http.post(`/api/v1/online-courses/:code/${action}`, ({ cookies, params, request }) =>
+    oneAtATime(async () => {
+      const ctx = await found(cookies, params.code, "online.review");
+      if (ctx instanceof Response) return ctx;
+      const { me, course } = ctx;
+      const { reason } = await json(request);
+      const error = textError(reason, "reason");
+      if (error) return fieldErrors({ reason: error });
+      const [from, to] =
+        action === "publish" ? ["unpublished", "published"] : ["published", "unpublished"];
+      if ((await availabilityOf(course.code)) !== from) return problem(409, "invalid_status");
+      await setUnpublished(course.code, action === "unpublish");
+      await recordAudit(me, {
+        action: `online_course.${to}`,
+        objectType: "course",
+        objectId: course.code,
+        changes: [{ field: "availability", from, to }],
+        reason: String(reason).trim(),
+      });
+      return HttpResponse.json({ course: await detail(me, course) });
+    }),
+  );
+
 export const studioHandlers: RequestHandler[] = [
+  http.post("/api/v1/online-courses", ({ cookies, request }) =>
+    oneAtATime(async () => {
+      const me = await requirePermission(cookies, "online.sale");
+      if (me instanceof Response) return me;
+      const parsed = newCourseSchema.safeParse(await json(request));
+      if (!parsed.success)
+        return fieldErrors(
+          Object.fromEntries(parsed.error.issues.map((i) => [i.path.join("."), i.message])),
+        );
+      const { trainerId, ...input } = parsed.data;
+      const trainer = trainerId
+        ? (await readTrainers()).find((t) => t.id === trainerId && !t.deleted)
+        : { id: null, name: "Academy team" };
+      if (!trainer) return fieldErrors({ trainerId: "trainerInvalid" });
+      const code = nextCourseCode({
+        existingCodes: await reservedCodes(),
+        category: input.category,
+        level: input.level,
+        year: Number(cambodiaDay(new Date().toISOString()).slice(0, 4)),
+      });
+      // After batch 99 the code has no valid form, and the same one would be given again.
+      if (!parseCourseCode(code)) return problem(409, "codes_used_up");
+      const course: CatalogCourse = {
+        ...input,
+        code,
+        trainer: { id: trainer.id, name: trainer.name },
+        captions: [],
+        materials: null,
+        syllabus: [],
+      };
+      await addCourse(course);
+      const stored = firstDraft(code);
+      await studioStore.write([...(await studioStore.read()), stored]);
+      await recordAudit(me, {
+        action: "online_course.created",
+        objectType: "course",
+        objectId: code,
+        changes: [
+          { field: "title", from: null, to: input.title },
+          { field: "priceCents", from: null, to: input.priceCents },
+        ],
+      });
+      return HttpResponse.json({ course: await detail(me, stored) }, { status: 201 });
+    }),
+  ),
+  change("publish"),
+  change("unpublish"),
+
   http.get("/api/v1/online-courses", async ({ cookies }) => {
     const me = await requirePermission(cookies, "online.edit");
     if (me instanceof Response) return me;
     const { mine } = await visibleTo(me);
     const courses = mine.map(async (c) => {
-      const listed = summary(me, c);
+      const listed = await summary(me, c);
       if (!listed.canReview) return { ...listed, changes: [] };
-      const live = (await publishedVersion(c.code)) ?? originals.find((o) => o.code === c.code)!;
+      const live = (await publishedVersion(c.code)) ??
+        // A new course: everything in it is added.
+        originals.find((o) => o.code === c.code) ?? { ...c, modules: [], quizzes: {} };
       return { ...listed, changes: changesBetween(withRules(live), c) };
     });
     return HttpResponse.json({ courses: await Promise.all(courses) });
@@ -364,7 +508,7 @@ export const studioHandlers: RequestHandler[] = [
   http.get("/api/v1/online-courses/:code/results", async ({ cookies, params }) => {
     const ctx = await found(cookies, params.code, "online.edit");
     if (ctx instanceof Response) return ctx;
-    return HttpResponse.json({ results: results(ctx.course.code) });
+    return HttpResponse.json({ results: await results(ctx.course) });
   }),
 
   http.put("/api/v1/online-courses/:code/draft", ({ cookies, params, request }) =>
@@ -378,7 +522,7 @@ export const studioHandlers: RequestHandler[] = [
       const parsed = draftBody.safeParse(body);
       if (!parsed.success)
         return fieldErrors({ [String(parsed.error.issues[0]!.path[0] ?? "body")]: "invalid" });
-      const errors = draftErrors(course, parsed.data);
+      const errors = draftErrors(course, parsed.data, await freeIdOf(course.code));
       if (Object.keys(errors).length) return fieldErrors(errors);
 
       const steps = new Map(course.modules.flatMap((m) => m.steps).map((s) => [s.id, s]));
@@ -484,7 +628,7 @@ export const studioHandlers: RequestHandler[] = [
         durationSeconds: 0,
         final: false,
         video: { status: "processing", percent: 0 },
-        missingCaptions: [...courseOf(course.code).captions],
+        missingCaptions: [...(await courseOf(course.code))!.captions],
         files: [],
         addedAt: new Date().toISOString(),
       };
@@ -557,7 +701,7 @@ export const studioHandlers: RequestHandler[] = [
       .flatMap((m) => m.steps.flatMap((s) => s.files))
       .find((f) => f.id === params.fileId);
     return file
-      ? sampleFile(file, courseOf(ctx.course.code).title)
+      ? sampleFile(file, (await courseOf(ctx.course.code))!.title)
       : problem(404, "file_not_found");
   }),
 
@@ -578,7 +722,8 @@ export const studioHandlers: RequestHandler[] = [
           m.steps.map(liveStep).some((s) => s.video && s.video.status !== "ready"),
       );
       const noQuestions = Object.values(course.quizzes).some((questions) => !questions.length);
-      if (notReady || noQuestions) return problem(409, "not_ready");
+      const noLesson = !course.modules.some((m) => m.steps.some((s) => s.kind === "lesson"));
+      if (notReady || noQuestions || noLesson) return problem(409, "not_ready");
       return save(me, all, {
         ...course,
         state: "in_review",

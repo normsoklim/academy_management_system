@@ -59,7 +59,7 @@ If the user says "wrap up", "stop" or "save progress", or a usage limit warning 
 
 ## Hard rules
 
-- Phase 1 and Phase 2 scope, plus the Phase 3 screens named in D58. Anything listed under "Do not build" in `CLAUDE.md` gets a question, not code. Phase 2 work stays behind its feature flag.
+- Phase 1 and Phase 2 scope, plus the Phase 3 screens named in D58 and D59. Anything listed under "Do not build" in `CLAUDE.md` gets a question, not code. Phase 2 work stays behind its feature flag.
 - `docs/api-contract.md` is the source of truth. If the frontend needs a change, propose it in `docs/progress.md` under "Requests for backend"; do not invent fields.
 - Do not edit `backend/` unless the user explicitly asks.
 - No secrets, real personal data or real contact details in code, seeds, tests or commits.

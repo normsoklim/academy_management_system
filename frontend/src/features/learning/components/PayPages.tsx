@@ -13,8 +13,9 @@ import { Transfer } from "@/features/checkout/components/Transfer";
 import { usePolling } from "@/features/checkout/components/usePolling";
 import { useStartPayment } from "@/features/checkout/components/useStartPayment";
 import { errorStatus } from "@/features/auth/components/FormParts";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import type { PaymentMethod } from "@/lib/api/phase2";
+import { features } from "@/lib/features";
 import { cn } from "@/lib/utils";
 
 import {
@@ -29,6 +30,7 @@ import { listOf, price, useShortDate } from "../format";
 import { passFacts } from "../pass";
 import { stepHref } from "../steps";
 import { LearnPage } from "./LearnPage";
+import { PromoCodeField } from "./PromoCodeField";
 import { RED } from "./PlayerBar";
 import { CATEGORY_BG } from "./StepTrack";
 
@@ -64,14 +66,25 @@ export function CoursePayPage() {
   const tCourse = useTranslations("Learn.course");
   const { code: param } = useParams<{ code: string }>();
   const code = decodeURIComponent(param);
+  const router = useRouter();
   const load = useCallback(
     () =>
       withOrder(
-        () => getOnlineCourse(code),
+        async () => {
+          try {
+            return await getOnlineCourse(code);
+          } catch (e) {
+            if (errorStatus(e) !== 404) throw e;
+            // Unpublished since: an order made before can still be paid, on the general page.
+            const { payToken } = await orderCourse(code);
+            router.replace(`/checkout/${payToken}`);
+            return new Promise<never>(() => {});
+          }
+        },
         (c) => !ownAccess(c) && c.locked !== "revoked",
         () => orderCourse(code),
       ),
-    [code],
+    [code, router],
   );
   return (
     <LearnPage
@@ -99,7 +112,8 @@ export function CoursePayPage() {
               </p>
             </>
           }
-          done={(justPaid) => <CourseDone course={item} justPaid={justPaid} />}
+          courseCode={item.code}
+          done={(justPaid, free) => <CourseDone course={item} justPaid={justPaid} free={free} />}
         />
       )}
     </LearnPage>
@@ -166,14 +180,28 @@ function PayView({
   first,
   summary,
   done,
+  courseCode,
 }: {
   kind: "course" | "pass";
   first: Paying | null;
   summary: ReactNode;
-  done: (justPaid: boolean) => ReactNode;
+  done: (justPaid: boolean, free?: boolean) => ReactNode;
+  /** Only a single course takes a discount code. */
+  courseCode?: string;
 }) {
   const t = useTranslations("Learn.pay");
-  const [order, setOrder] = useState(first?.order ?? null);
+  // A discount code can replace the order, and then the pay link changes too.
+  const [paying, setPaying] = useState(first);
+  const order = paying?.order ?? null;
+  const payToken = paying?.payToken ?? "";
+  const setOrder = useCallback(
+    (next: CheckoutOrder) => setPaying((now) => now && { ...now, order: next }),
+    [],
+  );
+  const start = useStartPayment(payToken, setOrder);
+  const [applying, setApplying] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [free, setFree] = useState(false);
   const step = order ? checkoutStep(order) : "paid";
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = useRef(step);
@@ -183,8 +211,8 @@ function PayView({
     shown.current = step;
   }, [step]);
 
-  if (!first || !order || step === "paid") return done(Boolean(first));
-  const { payToken } = first;
+  if (free) return done(true, true);
+  if (!order || step === "paid") return done(Boolean(first));
   if (step === "checking" || step === "closed")
     return (
       <Ended kind={kind} payToken={payToken} order={order} onOrder={setOrder} heading={heading} />
@@ -205,6 +233,8 @@ function PayView({
             order={order}
             onOrder={setOrder}
             heading={heading}
+            payment={start}
+            locked={applying}
           />
         </section>
         <aside
@@ -213,6 +243,21 @@ function PayView({
         >
           {summary}
           <Total kind={kind} order={order} />
+          {courseCode && features.promotions && step === "start" ? (
+            <PromoCodeField
+              courseCode={courseCode}
+              paying={{ payToken, order }}
+              disabled={start.busy}
+              onBusy={setApplying}
+              onPaying={setPaying}
+              onNotice={setNotice}
+              onFree={() => setFree(true)}
+            />
+          ) : null}
+          {/* Outside the field, which goes away once a payment is started. */}
+          <p role="status" className="mt-3 text-sm leading-normal text-lms-muted empty:mt-0">
+            {notice}
+          </p>
         </aside>
       </div>
     </div>
@@ -227,6 +272,7 @@ function Total({
   order: CheckoutOrder;
 }) {
   const t = useTranslations("Learn.pay");
+  const tQuote = useTranslations("Quote");
   const row = "flex items-baseline justify-between gap-4";
   return (
     <>
@@ -241,7 +287,13 @@ function Total({
               <dt>
                 {quote.discounts
                   .filter((d) => d.applied)
-                  .map((d) => (d.source === "member" ? t("member") : d.name))
+                  .map((d) =>
+                    d.source === "member"
+                      ? t("member")
+                      : d.source === "code"
+                        ? tQuote("code", { code: d.name })
+                        : d.name,
+                  )
                   .join(", ")}
               </dt>
               <dd>−{price(quote.discountCents)}</dd>
@@ -266,16 +318,20 @@ function Methods({
   order,
   onOrder,
   heading,
+  payment: { busy, failure, start },
+  locked,
 }: {
   kind: "course" | "pass";
   payToken: string;
   order: CheckoutOrder;
   onOrder: (order: CheckoutOrder) => void;
   heading: HeadingRef;
+  payment: ReturnType<typeof useStartPayment>;
+  /** The order is being replaced, so it must not be paid. */
+  locked: boolean;
 }) {
   const t = useTranslations("Learn.pay");
   const tStart = useTranslations("Checkout.start");
-  const { busy, failure, start } = useStartPayment(payToken, onOrder);
   const [picked, setPicked] = useState<PaymentMethod>("khqr");
   const [sending, setSending] = useState(false);
   const step = checkoutStep(order);
@@ -296,9 +352,9 @@ function Methods({
               key={m}
               type="button"
               aria-pressed={method === m}
-              aria-disabled={busy || sending}
+              aria-disabled={busy || sending || locked}
               onClick={() => {
-                if (busy || sending || m === method) return;
+                if (busy || sending || locked || m === method) return;
                 if (running) void start(m);
                 else setPicked(m);
               }}
@@ -333,8 +389,10 @@ function Methods({
             ) : null}
             <Button
               className={cn(RED, "mt-6 h-12")}
-              aria-disabled={busy}
-              onClick={() => void start(method)}
+              aria-disabled={busy || locked}
+              onClick={() => {
+                if (!locked) void start(method);
+              }}
             >
               {method === "khqr"
                 ? tStart(busy ? "starting" : again ? "again" : "pay")
@@ -574,7 +632,16 @@ function useFresh<T>(read: () => Promise<T>, before: T, justPaid: boolean) {
   return fresh;
 }
 
-function CourseDone({ course, justPaid }: { course: OnlineCourse; justPaid: boolean }) {
+function CourseDone({
+  course,
+  justPaid,
+  free = false,
+}: {
+  course: OnlineCourse;
+  justPaid: boolean;
+  /** A code took the whole price off, so there is no receipt. */
+  free?: boolean;
+}) {
   const t = useTranslations("Learn.pay");
   const tHome = useTranslations("Learn.home");
   const date = useShortDate();
@@ -598,7 +665,7 @@ function CourseDone({ course, justPaid }: { course: OnlineCourse; justPaid: bool
       text={
         <p>
           {own?.expiresAt ? `${t("course.until", { date: date(own.expiresAt) })} ` : ""}
-          {justPaid ? t("receipt") : ""}
+          {justPaid && !free ? t("receipt") : ""}
         </p>
       }
     >

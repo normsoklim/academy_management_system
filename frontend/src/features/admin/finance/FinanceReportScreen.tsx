@@ -19,8 +19,10 @@ import { reportPresets } from "@/features/admin/reports/compute";
 import { formatPeriodLabel } from "@/features/admin/reports/ReportCharts";
 import { CATEGORY_STYLE } from "@/features/catalog/components/CourseParts";
 import { formatCents, getFinanceReport, type FinanceReport } from "@/lib/api/phase2";
+import { features } from "@/lib/features";
 import { cn } from "@/lib/utils";
 
+import { OnlineIncome } from "./OnlineIncome";
 import { formatDay, LoadError } from "./parts";
 import { FINANCE_GROUP_BY, parseFinanceFilters, type FinanceFilters } from "./report";
 import { ExportButton, exportRows, PlainTable, type ReportColumn } from "./ReportTable";
@@ -157,6 +159,15 @@ export function FinanceReportScreen() {
       ) : (
         <ReportBody report={state.data} groupBy={filters.groupBy} />
       )}
+
+      {features.lms ? (
+        <OnlineIncome
+          from={filters.from}
+          to={filters.to}
+          groupBy={filters.groupBy}
+          filtered={Boolean(filters.course || filters.category || filters.method || filters.type)}
+        />
+      ) : null}
     </section>
   );
 }

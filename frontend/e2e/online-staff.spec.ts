@@ -221,7 +221,7 @@ test("a trainer adds a file to a lesson and previews the course as a student", a
 test("the Administrator sets the price and access of an online course", async ({ page }) => {
   const path = "/admin/online-courses/AI2601-201?tab=access";
   await open(page, "admin@example.com", path, "Practical AI for Everyday Work");
-  const price = page.getByLabel("Price for one course (USD)");
+  const price = page.getByLabel("Price (USD)");
   await expect(price).toHaveValue("24.00");
   await price.fill("free");
   await page.getByRole("button", { name: "Save price and access" }).click();
@@ -229,7 +229,7 @@ test("the Administrator sets the price and access of an online course", async ({
   await expect(price).toBeFocused();
 
   await price.fill("35.5");
-  await page.getByLabel("Access after buying").fill("90");
+  await page.getByLabel("Open for").fill("90");
   await page.getByLabel("Days or months").selectOption("day");
   // Another tab does not lose what was typed.
   await page.getByRole("button", { name: "Completion", exact: true }).click();
@@ -241,4 +241,51 @@ test("the Administrator sets the price and access of an online course", async ({
   await page.reload();
   await expect(price).toHaveValue("35.50");
   await expect(page.getByLabel("Days or months")).toHaveValue("day");
+});
+
+test("the Administrator creates a course, which starts hidden with an empty final quiz", async ({
+  page,
+}) => {
+  await open(page, "admin@example.com", "/admin/online-courses", "Online courses");
+  await page.getByRole("button", { name: "New course" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "New online course" });
+  await dialog.getByRole("button", { name: "Create course" }).click();
+  await expect(dialog.getByText("Choose a category.")).toBeVisible();
+
+  await dialog.getByLabel(/^Title/).fill("Bookkeeping Basics");
+  await dialog.getByLabel(/^Category/).selectOption("TAX");
+  await dialog.getByLabel(/^Level/).selectOption("preliminary");
+  await dialog.getByLabel(/^Language/).selectOption("en");
+  await dialog.getByLabel(/^Description/).fill("A first look at bookkeeping.");
+  await dialog.getByLabel(/^Price/).fill("18");
+  await dialog.getByRole("button", { name: "Create course" }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bookkeeping Basics");
+  await expect(page.getByText("Not published yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Unpublish" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Quiz", exact: true }).click();
+  await expect(page.getByText("This quiz has no questions yet.")).toBeVisible();
+});
+
+test("Trainer Management unpublishes a course and publishes it again", async ({ page }) => {
+  const path = "/admin/online-courses/AI2601-201";
+  await open(page, "coordinator@example.com", path, "Practical AI for Everyday Work");
+  await page.getByRole("button", { name: "Unpublish" }).press("Enter");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Unpublish" }).click();
+  await expect(dialog.getByText("Enter a reason.")).toBeVisible();
+  await dialog.getByLabel(/^Reason/).fill("Out of date");
+  await dialog.getByRole("button", { name: "Unpublish" }).click();
+  await expect(page.getByText("The course is unpublished.")).toBeFocused();
+
+  // The public catalog no longer offers it.
+  await page.goto("/en/courses?format=online_video");
+  await expect(page.getByRole("link", { name: /View course/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /AI2601-201/ })).toHaveCount(0);
+
+  await page.goto(path);
+  await page.getByRole("button", { name: "Publish again" }).click();
+  await dialog.getByLabel(/^Reason/).fill("Updated");
+  await dialog.getByRole("button", { name: "Publish again" }).click();
+  await expect(page.getByText("The course is published again.")).toBeFocused();
 });

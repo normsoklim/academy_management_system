@@ -195,7 +195,7 @@ export function Offer({ course }: { course: OnlineCourse }) {
   ].filter((line) => line !== null);
   const [href, action] = next
     ? [stepHref(course.code, next), tLibrary(isStarted(course) ? "resume" : "start")]
-    : !open && locked !== "revoked" && features.payments
+    : !open && course.published && locked !== "revoked" && features.payments
       ? [`/learn/courses/${course.code}/checkout`, t(locked === "expired" ? "buyAgain" : "buy")]
       : [];
 
@@ -236,6 +236,9 @@ export function Offer({ course }: { course: OnlineCourse }) {
                   : tHome(`access.${source}`)}
               </p>
             ))}
+            {course.published ? null : (
+              <p className="mt-4 text-[15px] leading-normal font-bold">{t("noLongerSold")}</p>
+            )}
           </>
         ) : (
           <>
@@ -244,7 +247,7 @@ export function Offer({ course }: { course: OnlineCourse }) {
                 {tHome(`locked.${locked}`)}
               </p>
             ) : null}
-            {locked === "revoked" ? null : (
+            {locked === "revoked" || !course.published ? null : (
               <>
                 <p className="text-[44px] leading-none font-bold tracking-[-1px]">
                   {price(yourPriceCents)}
@@ -291,7 +294,7 @@ export function Offer({ course }: { course: OnlineCourse }) {
             <li key={line}>{line}</li>
           ))}
         </ul>
-        {!open && locked !== "revoked" ? <PassNote course={course} /> : null}
+        {!open && course.published && locked !== "revoked" ? <PassNote course={course} /> : null}
       </div>
     </aside>
   );

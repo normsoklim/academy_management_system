@@ -8,7 +8,6 @@ import {
   type PromotionInput,
 } from "@/features/admin/promotions/schema";
 import { courses } from "@/features/catalog/data";
-import { catalog as onlineCatalog } from "@/features/learning/data";
 
 import { readCourses } from "../courses-store";
 import { invalid } from "../session";
@@ -22,7 +21,7 @@ import {
   type PriceablePromotion,
   type PricedCourse,
 } from "./promotions-pricing";
-import { saleOf } from "./published";
+import { allCourses, courseOf, saleOf } from "./published";
 import { fieldErrors, mockStore, problem, recordAudit, requirePermission } from "./store";
 import { readSettings } from "./system";
 
@@ -164,7 +163,7 @@ async function readInput(request: Request, saved?: StoredPromotion) {
   const listed: { code: string }[] = await staffCourses();
   const known = (codes: string[], kept: string[] = [], also: { code: string }[] = []) =>
     codes.every((c) => kept.includes(c) || [...listed, ...also].some((k) => k.code === c));
-  const online = coversOnline(input.type) ? onlineCatalog : [];
+  const online = coversOnline(input.type) ? await allCourses() : [];
   if (!known(input.courseCodes, saved?.courseCodes, online))
     return fieldErrors({ courseCodes: "coursesInvalid" });
   if (!known(input.freeCourseCodes, saved?.freeCourseCodes))
@@ -200,7 +199,7 @@ export const promotionsHandlers: RequestHandler[] = [
     if (bad) return bad;
     const input = simulateSchema.parse(await request.json());
     const listed = await staffCourses();
-    const online = onlineCatalog.find((c) => c.code === input.courseCode);
+    const online = await courseOf(input.courseCode);
     const course = listed.find((c) => c.code === input.courseCode);
     if (!online && !course) return problem(404, "course_not_found");
     if (online && input.attendeeCount > 1)

@@ -148,6 +148,42 @@ test("a student buys a course, finishes it and gets a certificate that checks as
   await expect(page.getByText("Cybersecurity Basics for Every Employee")).toBeVisible();
 });
 
+test("a student pays for a course with a discount code", async ({ page }) => {
+  await login(page, "admin@example.com", { next: "/admin" });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // Its own code: the seeded ones have end dates.
+  await api(page, "/promo-codes", "POST", {
+    code: "E2EHALF",
+    percentOff: 50,
+    amountOffCents: null,
+    scope: "all",
+    startsOn: "2026-01-01",
+    endsOn: "2099-01-01",
+    maxUses: null,
+  });
+  await api(page, "/promo-codes/E2EHALF/schedule", "POST");
+  await page.context().clearCookies();
+
+  await open(page, "empty@example.com");
+  await page.goto("/en/learn/courses/IT2601-201");
+  await page.getByRole("link", { name: "Buy this course" }).click();
+  await expect(page.getByRole("button", { name: "Show QR code" })).toBeVisible();
+  const field = page.getByLabel("Discount code");
+  test.skip((await field.count()) === 0, "the promotions flag is off");
+  await field.fill("nope");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(field).toHaveAccessibleDescription("This code cannot be used.");
+  await field.fill("e2ehalf");
+  await field.press("Enter");
+  const remove = page.getByRole("button", { name: "Remove code E2EHALF" });
+  await expect(remove).toBeFocused();
+  await expect(
+    page.getByRole("complementary").getByText("Code E2EHALF", { exact: true }),
+  ).toBeVisible();
+  await remove.press("Enter");
+  await expect(field).toBeFocused();
+});
+
 test("a pass holder opens a pass course, but not a course outside the pass", async ({ page }) => {
   await open(page, "newpass@example.com");
 
@@ -217,4 +253,33 @@ test("guessed addresses of a lesson, quiz and certificate are refused", async ({
     status: 404,
     body: { code: "certificate_not_found" },
   });
+});
+
+test("an order made before a course was unpublished can still be paid", async ({ page }) => {
+  await open(page, "empty@example.com");
+  await page.goto("/en/learn/courses/IT2601-201/checkout");
+  const start = page.getByRole("button", { name: "Show QR code" });
+  test.skip(
+    !(await start.waitFor().then(
+      () => true,
+      () => false,
+    )),
+    "the payments flag is off",
+  );
+  await page.context().clearCookies();
+  await login(page, "admin@example.com", { next: "/admin" });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const off = await api(page, "/online-courses/IT2601-201/unpublish", "POST", { reason: "Old" });
+  expect(off.status).toBe(200);
+  await page.context().clearCookies();
+
+  await login(page, "empty@example.com", { next: "/en/learn/courses/IT2601-201/checkout" });
+  await expect(page).toHaveURL(/\/checkout\/[^/]+$/);
+  await expect(page.getByText("Cybersecurity Basics for Every Employee").first()).toBeVisible();
+  // Without an order there is nothing to find.
+  await page.context().clearCookies();
+  await login(page, "nopasssale@example.com", { next: "/en/learn/courses/IT2601-201/checkout" });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/learn\/courses\/IT2601-201\/checkout$/);
+  await expect(page.getByRole("button", { name: "Show QR code" })).toHaveCount(0);
 });

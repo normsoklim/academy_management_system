@@ -31,6 +31,8 @@ export type LearningCourse = {
   code: string;
   title: string;
   category: (typeof CATEGORIES)[number];
+  /** False for a course that is no longer offered, but that this student can still open. */
+  published: boolean;
   completedAt: string | null;
   /** Every way in that works now. Empty when locked. */
   access: { source: "purchase" | "pass" | "grant"; expiresAt: string | null }[];
@@ -93,7 +95,15 @@ export const getLearningCertificates = () =>
 /** One published online course, for the student who asks. */
 export type LibraryCourse = Pick<
   LearningCourse,
-  "code" | "title" | "category" | "completedAt" | "access" | "locked" | "modules" | "next"
+  | "code"
+  | "title"
+  | "category"
+  | "published"
+  | "completedAt"
+  | "access"
+  | "locked"
+  | "modules"
+  | "next"
 > & {
   /** The id is null for a team of the Academy. */
   trainer: { id: string | null; name: string };
@@ -109,8 +119,6 @@ export type LibraryCourse = Pick<
   passEligible: boolean;
   /** How long a purchase opens the course (D37). */
   accessPeriod: { count: number; unit: "day" | "month" };
-  /** False for a course that is no longer offered, but that this student can still open. */
-  published: boolean;
   certificateStatus: CertificateStatus;
 };
 export type Library = {
@@ -296,9 +304,11 @@ export const submitQuiz = (quiz: QuizKey, attemptId: string, answers: QuizAnswer
  * Opens the pay link of a course, or gives the one that is still open. The API sets the price. Null
  * when there is nothing to pay: then the course is open.
  */
-export const orderCourse = (code: string) =>
+/** `promoCode` left out keeps the code of the open order, null removes it. */
+export const orderCourse = (code: string, promoCode?: string | null) =>
   apiFetch<{ payToken: string | null }>(`/me/online-courses/${encodeURIComponent(code)}/order`, {
     method: "POST",
+    body: promoCode === undefined ? undefined : JSON.stringify({ promoCode }),
   });
 /** The same for a new pass, or for its next month. */
 export const orderPass = () =>

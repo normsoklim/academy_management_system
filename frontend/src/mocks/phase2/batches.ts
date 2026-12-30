@@ -21,6 +21,7 @@ import {
   type BatchView,
 } from "./batches-store";
 import { certificatesHandlers } from "./certificates";
+import { reservedCodes } from "./published";
 import { fieldErrors, pageOf, problem, recordAudit, requirePermission, textError } from "./store";
 
 // Batches, sessions, trainers and roster moves (P2.1-05, P2.1-06 draft).
@@ -256,7 +257,7 @@ export const batchesHandlers: RequestHandler[] = [
     const year = (iso: string) => Number(cambodiaDay(iso).slice(0, 4));
     let { code } = course;
     if (course.status === "draft" && year(fields.startsAt) !== year(course.startsAt)) {
-      const existingCodes = (await readCourses()).map((c) => c.code);
+      const existingCodes = await reservedCodes();
       const { category, level, part } = course;
       code = nextCourseCode({ existingCodes, category, level, part, year: year(fields.startsAt) });
     }

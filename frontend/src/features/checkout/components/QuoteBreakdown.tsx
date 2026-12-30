@@ -26,7 +26,8 @@ export function QuoteBreakdown({ quote }: { quote: Quote }) {
         {applied.map((d) => (
           <div key={`${d.source}-${d.promotionId}`} className={`${ROW} text-status-open`}>
             <dt className="min-w-0">
-              {d.percentOff === null ? d.name : `${d.name} (${d.percentOff}%)`}
+              {d.source === "code" ? t("code", { code: d.name }) : d.name}
+              {d.percentOff === null ? null : ` (${d.percentOff}%)`}
               {d.source === "buy_one_get_one"
                 ? gifts.map((line) => (
                     <span key={line.courseCode} className="block text-xs">

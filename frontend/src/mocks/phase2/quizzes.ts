@@ -81,6 +81,8 @@ const isRight = (q: AnsweredQuestion, answers: Answers) => {
 };
 const rightCount = (a: Attempt) => a.questions.filter((q) => isRight(q, a.answers)).length;
 const isPassed = (a: Attempt) => a.submittedAt !== null && rightCount(a) >= a.passMark;
+/** Whole percent of right answers. */
+export const scoreOf = (a: Attempt) => Math.round((rightCount(a) / a.questions.length) * 100);
 export const passedTry = (tries: Attempt[] | undefined) => tries?.find(isPassed);
 export const openTry = (tries: Attempt[] | undefined) => tries?.find((a) => !a.submittedAt);
 

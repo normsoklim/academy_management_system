@@ -6,6 +6,8 @@ import { financeHandlers } from "./finance";
 import { groupsHandlers } from "./groups";
 import { invitationsHandlers } from "./invitations";
 import { learningHandlers } from "./learning";
+import { learningReportsHandlers } from "./learning-reports";
+import { studentProgressHandlers } from "./student-progress";
 import { studioHandlers } from "./studio";
 import { courseAccessHandlers } from "./course-access";
 import { membershipsHandlers } from "./memberships";
@@ -24,6 +26,8 @@ export const phase2Handlers = [
   ...financeHandlers,
   ...learningHandlers,
   ...studioHandlers,
+  ...studentProgressHandlers,
+  ...learningReportsHandlers,
   ...courseAccessHandlers,
   ...membershipsHandlers,
   ...myPaymentsHandlers,

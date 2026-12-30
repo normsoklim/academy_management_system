@@ -38,6 +38,8 @@ import { QuizTab, type QuizAt } from "./editor/QuizTab";
 import { SaleTab } from "./editor/SaleTab";
 import { videoType } from "./editor/schema";
 import { SendDialogBody, type SendError } from "./editor/SendDialog";
+import { PublishDialog } from "./PublishDialog";
+import { AvailabilityChip } from "./ReviewPanel";
 
 const TABS = ["lessons", "quiz", "completion", "access"] as const;
 
@@ -82,7 +84,17 @@ function Editor({ code }: { code: string }) {
   const [at, setAt] = useState<QuizAt>({ quizId: "", index: 0 });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<SendError>();
-  const [notice, setNotice] = useState<"saved" | "sent" | "videoAdded" | "fileAdded">();
+  const [notice, setNotice] = useState<
+    | "saved"
+    | "sent"
+    | "sentNew"
+    | "videoAdded"
+    | "fileAdded"
+    | "published"
+    | "unpublished"
+    | "stale"
+  >();
+  const [publishing, setPublishing] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const running = useRef(false);
   const focusInvalid = useRef(false);
@@ -301,7 +313,7 @@ function Editor({ code }: { code: string }) {
         const answer = await submitDraft(code, { version: saved.version, note });
         keep(answer.course);
         sent.current = true;
-        setNotice("sent");
+        setNotice(saved.availability === "new" ? "sentNew" : "sent");
         setDialogOpen(false);
       } catch (e) {
         const key = failed(e);
@@ -343,6 +355,21 @@ function Editor({ code }: { code: string }) {
               >
                 {t("preview")}
               </Button>
+              {course.canPublish ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={cn(ADMIN_BTN_OUTLINE, "h-11")}
+                  aria-disabled={busy}
+                  onClick={() => {
+                    if (busy) return;
+                    setNotice(undefined);
+                    setPublishing(true);
+                  }}
+                >
+                  {t(course.availability === "published" ? "publish.unpublish" : "publish.again")}
+                </Button>
+              ) : null}
               {readOnly ? null : (
                 <>
                   <Button
@@ -380,7 +407,10 @@ function Editor({ code }: { code: string }) {
           }
         />
         <p role="status" className="mt-2 text-base">
-          {t(`status.${course.state}`)}
+          <AvailabilityChip availability={course.availability} className="mr-2" />
+          {course.availability === "published"
+            ? t(`status.${course.state}`)
+            : `${t(`status.${course.availability}`)} ${t(`status.offline.${course.state}`)}`}
           {dirty ? <strong className="ml-2 text-admin-warn-text">{t("unsaved")}</strong> : null}
         </p>
       </div>
@@ -477,6 +507,18 @@ function Editor({ code }: { code: string }) {
       <div hidden={tab !== "access"}>
         <SaleTab course={course} onSaved={keep} />
       </div>
+
+      {publishing ? (
+        <PublishDialog
+          course={course}
+          noticeRef={noticeRef}
+          onClose={() => setPublishing(false)}
+          // Unsaved edits are apart from the course that was loaded, and stay.
+          onChanged={keep}
+          onStale={load.refresh}
+          onDone={({ message }) => setNotice(message as "published" | "unpublished" | "stale")}
+        />
+      ) : null}
 
       <Dialog
         open={dialogOpen}

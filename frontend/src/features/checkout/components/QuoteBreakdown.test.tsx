@@ -76,4 +76,22 @@ describe("QuoteBreakdown", () => {
     const html = show({ ...quote, discountCents: 0, discounts: [], lines: [quote.lines[0]!] });
     expect(html).not.toContain(messages.Quote.normal);
   });
+
+  it("names a discount code", () => {
+    const html = show({
+      ...quote,
+      discounts: [
+        {
+          source: "code",
+          promotionId: "AIWEEK",
+          name: "AIWEEK",
+          percentOff: 25,
+          amountCents: 8000,
+          applied: true,
+          reason: null,
+        },
+      ],
+    });
+    expect(html).toContain("Code AIWEEK (25%)");
+  });
 });

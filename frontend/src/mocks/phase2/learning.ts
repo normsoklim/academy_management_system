@@ -37,6 +37,7 @@ import {
   watchedPercentSince,
   type LiveCourse,
 } from "./published";
+import { readPromoCode } from "./promo-codes";
 import {
   answersFit,
   closeExpired,
@@ -47,11 +48,12 @@ import {
   passedTry,
   quizView,
   sameAnswers,
+  scoreOf,
   triesLeft,
   triesStore,
   updateTries,
 } from "./quizzes";
-import { mockStore, problem, requirePermission } from "./store";
+import { fieldErrors, mockStore, problem, requirePermission } from "./store";
 
 // Online LMS (Phase 3 draft). Kept beside the Phase 2 mocks to share their sign-in checks and tests.
 // Any student has the learning of the design. phan.sreyneang@example.com has no pass,
@@ -118,7 +120,7 @@ const required = (
 function doneSteps(course: LiveCourse, mine: Progress | undefined) {
   const steps = course.syllabus.flatMap((m) => m.steps);
   // `done` counts in the first order, which a trainer may have changed since.
-  const first = catalog.find((c) => c.code === course.code)!.syllabus.flatMap((m) => m.steps);
+  const first = catalog.find((c) => c.code === course.code)?.syllabus.flatMap((m) => m.steps) ?? [];
   const seeded = new Set(first.slice(0, mine?.done ?? 0).map((s) => s.id));
   return new Set(
     steps
@@ -218,7 +220,7 @@ async function studentOf(email: string, settled = false) {
   const changes = await accessChanges.read();
   const changeOf = (code: string | null) => changes[accessId(email, code)];
   const passRemoved = Boolean(changeOf(null)?.removedAt);
-  const courseCount = live.filter((c) => c.passEligible).length;
+  const courseCount = live.filter((c) => c.published && c.passEligible).length;
   const ownPass = passRemoved ? null : paidPass(seedPass, bought.pass);
   const pass: LearningPass | null = ownPass && {
     ...ownPass,
@@ -239,6 +241,11 @@ async function studentOf(email: string, settled = false) {
         ? { ...p, status: "awaiting_approval" as const, completedAt: at("2026-12-24") }
         : p,
     );
+  let tries = await triesStore(email).read();
+  const started = (code: string) =>
+    seeds.some((p) => p.code === code) ||
+    watched.some((w) => w.code === code) ||
+    Object.keys(tries).some((key) => key.startsWith(`${code}/`));
   const access = (course: LiveCourse): LearningCourse["access"] => {
     const mine = seeds.some((p) => p.code === course.code);
     const paid = bought.courses.find((b) => b.code === course.code);
@@ -253,10 +260,11 @@ async function studentOf(email: string, settled = false) {
       .sort((a, b) => (b.until ?? "9").localeCompare(a.until ?? "9"))[0];
     if (given) ways.push({ source: "grant", expiresAt: given.until });
     if (mine && email === "granted@example.com") ways.push({ source: "grant", expiresAt: null });
-    if (pass && course.passEligible) ways.push({ source: "pass", expiresAt: null });
+    // Taken offline: the pass keeps it for who had started it (D59, proposed).
+    if (pass && course.passEligible && (course.published || started(course.code)))
+      ways.push({ source: "pass", expiresAt: null });
     return ways;
   };
-  let tries = await triesStore(email).read();
   if (
     Object.values(tries)
       .flat()
@@ -432,6 +440,7 @@ function progressOf(course: LiveCourse, { access, locked, done }: Student) {
     code: course.code,
     title: course.title,
     category: course.category,
+    published: course.published,
     completedAt: mine?.completedAt ?? null,
     access: ways,
     locked: locked(course),
@@ -464,6 +473,60 @@ function certificateOf(
         (sum, s) => sum + s.durationSeconds - playedSeconds(mine?.lessons?.[s.id]?.played ?? []),
         0,
       ),
+  };
+}
+
+/** What staff see of one student in one course (D59). Null when the student never had it. */
+export async function progressFor(email: string, course: LiveCourse) {
+  const student = await studentOf(email);
+  const mine = student.done.find((p) => p.code === course.code);
+  if (!mine) return null;
+  const finished = doneSteps(course, mine);
+  const tries = await triesStore(email).read();
+  const handedIn = (id: string) =>
+    (tries[`${course.code}/${id}`] ?? []).filter((a) => a.submittedAt);
+  const modules = course.syllabus.map(({ title, steps }) => ({
+    title,
+    steps: steps.map((s) => {
+      const saved = mine.lessons?.[s.id];
+      const done = finished.has(s.id);
+      const scores = handedIn(s.id).map(scoreOf);
+      return {
+        id: s.id,
+        kind: s.kind,
+        title: s.title,
+        done,
+        // The first steps of the design are done without a record of what was played.
+        watchedPercent:
+          s.kind === "quiz"
+            ? null
+            : done && !saved
+              ? 100
+              : Math.min(
+                  100,
+                  Math.round((playedSeconds(saved?.played ?? []) / s.durationSeconds) * 100) || 0,
+                ),
+        attempts: s.kind === "quiz" ? scores.length : null,
+        bestPercent: scores.length ? Math.max(...scores) : null,
+      };
+    }),
+  }));
+  const times = [
+    ...Object.values(mine.lessons ?? {}).map((l) => l.savedAt ?? 0),
+    ...course.syllabus
+      .flatMap((m) => m.steps)
+      .flatMap((s) => handedIn(s.id).map((a) => Date.parse(a.submittedAt!))),
+  ];
+  const last = Math.max(0, ...times);
+  return {
+    modules,
+    steps: modules.reduce((sum, m) => sum + m.steps.length, 0),
+    stepsDone: finished.size,
+    completedAt: mine.completedAt ?? null,
+    /** Null when it was never recorded. */
+    lastActiveAt: last ? new Date(last).toISOString() : null,
+    certificateStatus: mine.status,
+    canOpen: student.access(course).length > 0,
   };
 }
 
@@ -539,7 +602,6 @@ async function libraryCourse(
     promotion,
     passEligible: course.passEligible,
     accessPeriod: course.accessPeriod,
-    published: true,
     certificateStatus: student.done.find((p) => p.code === course.code)?.status ?? "not_ready",
   };
 }
@@ -549,7 +611,11 @@ async function libraryOf(email: string): Promise<Library> {
   return {
     pass: student.pass,
     passOffer: student.passOffer,
-    courses: await Promise.all(student.live.map((course) => libraryCourse(course, student, email))),
+    courses: await Promise.all(
+      student.live
+        .filter((c) => c.published || student.access(c).length > 0)
+        .map((course) => libraryCourse(course, student, email)),
+    ),
   };
 }
 
@@ -590,9 +656,15 @@ async function onlineCourse(course: LiveCourse, email: string): Promise<OnlineCo
     })),
     pass: student.pass,
     passOffer: student.passOffer,
-    passCategories: student.live.filter((c) => c.passEligible).map((c) => c.category),
+    passCategories: student.live
+      .filter((c) => c.published && c.passEligible)
+      .map((c) => c.category),
   };
 }
+
+/** Unpublished, and not open to this student: the answer is the same as for no course. */
+const isHidden = (course: LiveCourse, access: LearningCourse["access"]) =>
+  !course.published && access.length === 0;
 
 const lessonTexts: Record<string, string> = {
   "building-the-slides":
@@ -611,7 +683,8 @@ async function openLesson(
   if (me.email === "profilefail@example.com") return problem(500, "server_error");
   const course = await liveCourseOf(params.code);
   if (!course) return problem(404, "course_not_found");
-  const { syllabus } = await onlineCourse(course, me.email);
+  const { syllabus, access } = await onlineCourse(course, me.email);
+  if (isHidden(course, access)) return problem(404, "course_not_found");
   const moduleIndex = syllabus.findIndex((m) =>
     m.steps.some((s) => s.kind === "lesson" && s.id === params.id),
   );
@@ -633,6 +706,7 @@ async function openQuiz(
   const course = await liveCourseOf(params.code);
   if (!course) return problem(404, "course_not_found");
   const { syllabus, access } = await onlineCourse(course, me.email);
+  if (isHidden(course, access)) return problem(404, "course_not_found");
   const step = syllabus
     .flatMap((m) => m.steps)
     .find((s) => s.kind === "quiz" && s.id === params.id);
@@ -724,34 +798,54 @@ export const learningHandlers: RequestHandler[] = [
     const course = await liveCourseOf(params.code);
     if (!course) return problem(404, "course_not_found");
     await finishTimedOut(me);
-    return HttpResponse.json(await onlineCourse(course, me.email));
+    const found = await onlineCourse(course, me.email);
+    return isHidden(course, found.access)
+      ? problem(404, "course_not_found")
+      : HttpResponse.json(found);
   }),
 
-  http.post("/api/v1/me/online-courses/:code/order", async ({ cookies, params }) => {
+  http.post("/api/v1/me/online-courses/:code/order", async ({ request, cookies, params }) => {
     const me = await requirePermission(cookies, "own.records");
     if (me instanceof Response) return me;
     await delay(300);
     if (me.email === "profilefail@example.com") return problem(500, "server_error");
     const course = await liveCourseOf(params.code);
     if (!course) return problem(404, "course_not_found");
+    const code = await readPromoCode(request);
+    if (code instanceof Response) return code;
     return orderAnswer(
-      await learningOrder(me, "online_course", course.code, async () => {
-        const student = await studentOf(me.email, true);
-        if (student.removed(course) || student.locked(course) === "revoked")
-          return problem(409, "access_revoked");
-        if (student.access(course).some((a) => a.source !== "pass"))
-          return problem(409, "already_owned");
-        // Read here, so a price saved while this waited counts.
-        const { priceCents, accessPeriod } = await saleOf(course.code);
-        return {
-          kind: "online_course",
-          courseCode: course.code,
-          title: course.title,
-          quote: (await onlineQuote({ ...course, priceCents }, me.email)).quote,
-          accessPeriod,
-          payBy: twoDays(),
-        } satisfies Purchase;
-      }),
+      await learningOrder(
+        me,
+        "online_course",
+        course.code,
+        async (openCode) => {
+          // Taken offline, also while this waited: only an order made before can still be paid.
+          if (!(await liveCourseOf(course.code))?.published) return "keep";
+          const student = await studentOf(me.email, true);
+          if (student.removed(course) || student.locked(course) === "revoked")
+            return problem(409, "access_revoked");
+          if (student.access(course).some((a) => a.source !== "pass"))
+            return problem(409, "already_owned");
+          // Read here, so a price saved while this waited counts.
+          const { priceCents, accessPeriod } = await saleOf(course.code);
+          const { quote, codeError } = await onlineQuote(
+            { ...course, priceCents },
+            me.email,
+            code === undefined ? openCode : code,
+          );
+          // A code kept from the open order that no longer counts is dropped without a word.
+          if (code && codeError) return fieldErrors({ promoCode: codeError });
+          return {
+            kind: "online_course",
+            courseCode: course.code,
+            title: course.title,
+            quote,
+            accessPeriod,
+            payBy: twoDays(),
+          } satisfies Purchase;
+        },
+        code,
+      ),
     );
   }),
 

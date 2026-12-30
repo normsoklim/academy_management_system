@@ -7,7 +7,8 @@ import type { Features } from "@/lib/features";
 export const REPORT_GROUP_BY = ["month", "day"] as const;
 export type ReportGroupBy = (typeof REPORT_GROUP_BY)[number];
 
-export type ReportView = "registrations" | "attendance" | "certificates" | "memberships";
+export type ReportView =
+  "registrations" | "attendance" | "certificates" | "memberships" | "learning";
 
 /** The views of the Reports page this person may open. A hidden one is never requested. */
 export function reportViews(flags: Features, role: Role | undefined): ReportView[] {
@@ -15,6 +16,7 @@ export function reportViews(flags: Features, role: Role | undefined): ReportView
   if (flags.trainerPortal) views.push("attendance");
   if (flags.certificates && role && can(role, "certificates.view")) views.push("certificates");
   if (flags.membership && role && can(role, "memberships.manage")) views.push("memberships");
+  if (flags.lms && role && can(role, "academy.manage")) views.push("learning");
   return views;
 }
 

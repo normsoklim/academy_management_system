@@ -1,5 +1,8 @@
 import type { LearningCourse, LessonFile, OnlineCourse } from "@/features/learning/api";
 import { apiFetch } from "@/lib/api/client";
+import { fetchAllPages } from "@/lib/api/phase2";
+
+import type { NewCourseInput } from "./editor/schema";
 
 // Course studio (Phase 3 draft in docs/api-contract.md). Learners see the live version; every edit
 // is kept in one draft until the Academic Team approves it (D42).
@@ -7,8 +10,10 @@ export type StudioState = "live" | "editing" | "in_review";
 export type StudioCourse = Pick<LearningCourse, "code" | "title" | "category"> & {
   /** The id is null for a team of the Academy. */
   trainer: { id: string | null; name: string };
-  /** Every course here is live. `editing` and `in_review` say what its draft is doing. */
+  /** What the draft is doing. Whether learners can find the course is `availability`. */
   state: StudioState;
+  /** `new` was never published. An `unpublished` one stays open for whoever had it (D59). */
+  availability: "new" | "published" | "unpublished";
   learners: number;
   finished: number;
   /** Mean score of every quiz try that was handed in. Null when there is none. */
@@ -21,6 +26,8 @@ export type StudioCourse = Pick<LearningCourse, "code" | "title" | "category"> &
   version: number;
   canEdit: boolean;
   canReview: boolean;
+  /** May take a published course offline, or put an unpublished one back. */
+  canPublish: boolean;
 };
 
 export type DraftQuestion = {
@@ -41,7 +48,7 @@ export type DraftStep = {
   durationSeconds: number;
   /** The last quiz of the course. It stays the last step. */
   final: boolean;
-  /** The free preview lesson. Like the final quiz, it cannot be removed. */
+  /** The free preview lesson. Like the final quiz, it cannot be removed. A new course has none yet. */
   free: boolean;
   /** Null for a quiz. */
   video: { status: "ready" | "processing" | "failed"; percent: number } | null;
@@ -135,6 +142,39 @@ export type CourseResults = Pick<StudioCourse, "code" | "title" | "learners" | "
   }[];
 };
 
+/** One student in one course. No contact details, payments or answers (D59). */
+export type StudentRow = {
+  studentId: string;
+  name: string;
+  stepsDone: number;
+  /** Lessons and quizzes together. */
+  steps: number;
+  completedAt: string | null;
+  /** Null when it was not recorded. */
+  lastActiveAt: string | null;
+};
+export type StudentProgress = StudentRow & {
+  course: { code: string; title: string };
+  certificateStatus: LearningCourse["certificate"]["status"];
+  /** False when the access ended. The progress is kept. */
+  canOpen: boolean;
+  modules: {
+    title: string;
+    steps: {
+      id: string;
+      kind: "lesson" | "quiz";
+      title: string;
+      done: boolean;
+      /** Null for a quiz. */
+      watchedPercent: number | null;
+      /** Tries handed in. Null for a lesson. */
+      attempts: number | null;
+      /** Best score. Null for a lesson, and without a try. */
+      bestPercent: number | null;
+    }[];
+  }[];
+};
+
 const path = (code: string) => `/online-courses/${encodeURIComponent(code)}`;
 const send = <T>(url: string, method: "POST" | "PUT", body: unknown) =>
   apiFetch<T>(url, { method, body: JSON.stringify(body) });
@@ -142,6 +182,12 @@ type Answer = { course: StudioCourseDetail };
 
 /** A trainer gets their own courses; Trainer Management and the Administrator get all of them. */
 export const getStudioCourses = () => apiFetch<{ courses: ListedCourse[] }>("/online-courses");
+/** Administrator only: it sets the price. The server makes the code. */
+export const createCourse = (input: NewCourseInput) =>
+  send<Answer>("/online-courses", "POST", input);
+/** Takes a course offline, or puts it back. Nobody loses access. */
+export const setPublished = (code: string, published: boolean, reason: string) =>
+  send<Answer>(`${path(code)}/${published ? "publish" : "unpublish"}`, "POST", { reason });
 export const getStudioCourse = (code: string) => apiFetch<Answer>(path(code));
 export const saveDraft = (code: string, draft: CourseDraft) =>
   send<Answer>(`${path(code)}/draft`, "PUT", draft);
@@ -183,3 +229,10 @@ export const draftFilePath = (code: string, fileId: string) =>
   `${path(code)}/files/${encodeURIComponent(fileId)}`;
 export const getCourseResults = (code: string) =>
   apiFetch<{ results: CourseResults }>(`${path(code)}/results`);
+/** Everyone who has or had the course, last active first. */
+export const getCourseStudents = (code: string) =>
+  fetchAllPages<StudentRow>(`${path(code)}/students`, "students");
+export const getStudentProgress = (code: string, studentId: string) =>
+  apiFetch<{ progress: StudentProgress }>(
+    `${path(code)}/students/${encodeURIComponent(studentId)}`,
+  );

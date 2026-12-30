@@ -9,6 +9,8 @@ import {
   type PaymentType,
 } from "@/lib/api/phase2";
 
+import type { OnlineIncome } from "./api";
+
 export const FINANCE_GROUP_BY = ["month", "day"] as const;
 
 export type FinanceFilters = {
@@ -156,5 +158,56 @@ export function buildFinanceReport(
     byMethod: byNet([...methods].map(([method, money]) => ({ method, ...money }))),
     byType: byNet([...types].map(([type, money]) => ({ type, ...money }))),
     byDiscount: [...discounts.values()].sort((a, b) => b.discountCents - a.discountCents),
+  };
+}
+
+/** Single online courses against the learning pass, counted by the rules of the finance report. */
+export function buildOnlineIncome(
+  payments: AdminPaymentDetail[],
+  { from, to, groupBy }: Pick<FinanceFilters, "from" | "to" | "groupBy">,
+): OnlineIncome {
+  const of = (type: PaymentType) =>
+    buildFinanceReport(payments, {
+      from,
+      to,
+      groupBy,
+      type,
+      category: "",
+      course: "",
+      method: "",
+    });
+  const single = of("online_course");
+  const pass = of("learning_pass");
+  const total = single.summary.netCents + pass.summary.netCents;
+  // More refunded than sold on one side gives no share that means anything.
+  const share =
+    total > 0 && single.summary.netCents >= 0 && pass.summary.netCents >= 0
+      ? Math.round((single.summary.netCents / total) * 100)
+      : null;
+  const row = ({ summary }: FinanceReport, sharePercent: number | null) => ({
+    sold: summary.paidCount,
+    paidCents: summary.grossCents,
+    refundedCents: summary.refundedCents,
+    netCents: summary.netCents,
+    sharePercent,
+  });
+  const net = (report: FinanceReport, period: string) =>
+    report.byPeriod.find((r) => r.period === period)?.netCents ?? 0;
+  const periods = new Set([...single.byPeriod, ...pass.byPeriod].map((r) => r.period));
+
+  return {
+    single: row(single, share),
+    pass: row(pass, share === null ? null : 100 - share),
+    byPeriod: [...periods].sort().map((period) => ({
+      period,
+      singleNetCents: net(single, period),
+      passNetCents: net(pass, period),
+    })),
+    byCourse: single.byCourse.map((c) => ({
+      code: c.courseCode,
+      title: c.courseTitle,
+      sold: c.paidCount,
+      netCents: c.netCents,
+    })),
   };
 }

@@ -51,7 +51,8 @@ export function GiveAccessDialog({
   const tErrors = useTranslations("Admin.courseAccess.errors");
   const lists = useLoad("give-access", async () => {
     const [{ students }, { courses }] = await Promise.all([getAdminStudents(), getStudioCourses()]);
-    return { students, courses };
+    // A course that was never published has nothing to open.
+    return { students, courses: courses.filter((c) => c.availability !== "new") };
   });
   const {
     register,

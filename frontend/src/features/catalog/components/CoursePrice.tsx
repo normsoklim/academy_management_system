@@ -13,6 +13,8 @@ import type { Course } from "../data";
 
 export type Updates = Partial<Record<string, CourseUpdate>>;
 const UpdatesContext = createContext<Updates>({});
+/** The whole catalog as the API offers it now; null until every page has loaded. */
+const OfferedContext = createContext<Updates | null>(null);
 
 // Batches first, so a course's own answer wins over its entry in another course's list.
 const byCode = (courses: CourseUpdate[]) =>
@@ -46,14 +48,20 @@ export function CoursePrices({
 }) {
   const { status } = useSession();
   const [updates, setUpdates] = useState<Updates>({});
+  const [offered, setOffered] = useState<Updates | null>(null);
 
   useEffect(() => {
-    const wanted = features.membership || features.promotions || features.trainerPortal;
+    const wanted =
+      features.membership || features.promotions || features.trainerPortal || features.lms;
     // Wait for the session: it renews an expired sign-in, and without it a member looks like a guest.
     if (!wanted || !path || status === "loading") return;
     let active = true;
     loadUpdates(path, allPages).then(
-      (list) => active && setUpdates((old) => ({ ...old, ...list })),
+      (list) => {
+        if (!active) return;
+        setUpdates((old) => ({ ...old, ...list }));
+        if (allPages) setOffered(list);
+      },
       () => undefined, // What the page was built with stays; the API checks again at checkout.
     );
     return () => {
@@ -61,7 +69,20 @@ export function CoursePrices({
     };
   }, [path, allPages, status]);
 
-  return <UpdatesContext value={updates}>{children}</UpdatesContext>;
+  return (
+    <UpdatesContext value={updates}>
+      <OfferedContext value={offered}>{children}</OfferedContext>
+    </UpdatesContext>
+  );
+}
+
+/**
+ * A list item of an online course, gone once the API no longer offers it (unpublished, D59).
+ * It stays while loading and after an error. Needs `CoursePrices` with `allPages`.
+ */
+export function OfferedItem({ code, children }: { code: string; children: ReactNode }) {
+  const offered = useContext(OfferedContext);
+  return offered && !offered[code] ? null : <li>{children}</li>;
 }
 
 export const useCourseUpdates = () => useContext(UpdatesContext);

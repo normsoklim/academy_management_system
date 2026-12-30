@@ -81,6 +81,28 @@ function Change({ change: c }: { change: CourseChange }) {
   }
 }
 
+/** Says that learners cannot find the course. Nothing for a published one. */
+export function AvailabilityChip({
+  availability,
+  className,
+}: {
+  availability: StudioCourse["availability"];
+  className?: string;
+}) {
+  const t = useTranslations("Admin.onlineCourses.availability");
+  if (availability === "published") return null;
+  return (
+    <span
+      className={cn(
+        "inline-block rounded-full bg-admin-warn-bg px-2.5 py-0.5 text-[12px] font-bold text-admin-warn-text",
+        className,
+      )}
+    >
+      {t(availability)}
+    </span>
+  );
+}
+
 /** One change waiting for the Academic Team. */
 export function ReviewPanel({
   course,
@@ -91,7 +113,8 @@ export function ReviewPanel({
 }) {
   const t = useTranslations("Admin.onlineCourses.review");
   const titleId = useId();
-  const { submitted } = course;
+  const { submitted, availability } = course;
+  const offline = availability === "unpublished";
   return (
     <section
       aria-labelledby={titleId}
@@ -101,6 +124,7 @@ export function ReviewPanel({
         <h2 id={titleId} className="text-lg leading-snug font-bold">
           {t("title", { course: course.title })}
         </h2>
+        <AvailabilityChip availability={availability} className="mt-1.5" />
         {submitted ? (
           <>
             <p className="mt-1 text-sm text-admin-muted">
@@ -123,7 +147,9 @@ export function ReviewPanel({
         ) : (
           <p className="mt-3 text-sm font-semibold">{t("noChanges")}</p>
         )}
-        <p className="mt-3 text-sm text-admin-muted">{t("oldVersion")}</p>
+        <p className="mt-3 text-sm text-admin-muted">
+          {t(availability === "published" ? "oldVersion" : `${availability}Note`)}
+        </p>
       </div>
       <div className="flex flex-wrap gap-2.5">
         <Button
@@ -138,10 +164,10 @@ export function ReviewPanel({
         <Button
           type="button"
           className={cn("h-11", ADMIN_BTN_PRIMARY)}
-          aria-label={t("approveLabel", { course: course.title })}
+          aria-label={t(offline ? "approveOfflineLabel" : "approveLabel", { course: course.title })}
           onClick={(e) => onDecide("approve", e.currentTarget)}
         >
-          {t("approve")}
+          {t(offline ? "approveOffline" : "approve")}
         </Button>
       </div>
     </section>
@@ -176,6 +202,12 @@ export function ReviewDialogBody({
   } = useForm({ resolver: zodResolver(sendBackSchema), defaultValues: { comment: "" } });
   const [approving, setApproving] = useState(false);
   const sendBack = decision === "send_back";
+  const words =
+    sendBack || course.availability === "published"
+      ? decision
+      : course.availability === "new"
+        ? "approveNew"
+        : "approveOffline";
   const saving = isSubmitting || approving;
 
   async function send(comment?: string) {
@@ -222,8 +254,8 @@ export function ReviewDialogBody({
       className="grid gap-4"
     >
       <DialogHeader>
-        <DialogTitle>{t(`${decision}.title`)}</DialogTitle>
-        <DialogDescription>{t(`${decision}.text`, { course: course.title })}</DialogDescription>
+        <DialogTitle>{t(`${words}.title`)}</DialogTitle>
+        <DialogDescription>{t(`${words}.text`, { course: course.title })}</DialogDescription>
       </DialogHeader>
       {sendBack ? (
         <FormField
@@ -255,7 +287,7 @@ export function ReviewDialogBody({
           {t("cancel")}
         </Button>
         <Button type="submit" className="h-11" disabled={saving}>
-          {saving ? t("saving") : t(`${decision}.confirm`)}
+          {saving ? t("saving") : t(`${words}.confirm`)}
         </Button>
       </DialogFooter>
     </form>

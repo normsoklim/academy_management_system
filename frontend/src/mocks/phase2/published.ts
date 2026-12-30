@@ -2,6 +2,7 @@ import type { CourseSale, StudioCourseDetail } from "@/features/admin/online-cou
 import type { LessonFile } from "@/features/learning/api";
 import { catalog, type CatalogCourse } from "@/features/learning/data";
 
+import { readCourses } from "../courses-store";
 import { questionsOf, type AnsweredQuestion } from "./quiz-questions";
 import { mockStore } from "./store";
 
@@ -10,7 +11,38 @@ import { mockStore } from "./store";
 type Published = Pick<StudioCourseDetail, "modules" | "quizzes" | "rules"> & {
   /** Every watch rule approved so far, oldest first, and when it began. */
   watchRules: { from: number; percent: number }[];
+  /** The free lesson of a course made here, fixed by its first approved version. */
+  freeId?: string;
 };
+
+/** Courses the Administrator made (D59). Their lessons are only in the studio until approved. */
+const createdStore = mockStore<CatalogCourse[]>("created-courses", []);
+export const allCourses = async () => [...catalog, ...(await createdStore.read())];
+export const courseOf = async (code: unknown) => (await allCourses()).find((c) => c.code === code);
+export async function addCourse(course: CatalogCourse) {
+  await createdStore.write([...(await createdStore.read()), course]);
+}
+const issuedStore = mockStore<string[]>("issued-codes", []);
+/**
+ * Every code ever used, scheduled or online, also of deleted courses: none is given twice (D1).
+ * Whatever makes or replaces a code reads this first, so a code a draft gives up is kept here.
+ */
+export async function reservedCodes() {
+  const now = [...(await readCourses()), ...(await allCourses())].map((c) => c.code);
+  const all = [...new Set([...(await issuedStore.read()), ...now])];
+  await issuedStore.write(all);
+  return all;
+}
+
+/** Courses taken offline, by code. */
+const unpublishedStore = mockStore<Record<string, boolean>>("unpublished-courses", {});
+export async function setUnpublished(code: string, value: boolean) {
+  await unpublishedStore.write({ ...(await unpublishedStore.read()), [code]: value });
+}
+export async function availabilityOf(code: string): Promise<StudioCourseDetail["availability"]> {
+  if (!catalog.some((c) => c.code === code) && !(await publishedVersion(code))) return "new";
+  return (await unpublishedStore.read())[code] ? "unpublished" : "published";
+}
 
 /** The files of the catalog, by lesson id. */
 export const catalogFiles: Record<string, LessonFile[]> = {
@@ -33,7 +65,7 @@ const saleStore = mockStore("course-sale", noSaleYet);
 
 /** Price, access period and pass: what the Administrator saved, or the catalog. */
 export async function saleOf(code: string): Promise<CourseSale> {
-  const { priceCents, accessPeriod, passEligible } = catalog.find((c) => c.code === code)!;
+  const { priceCents, accessPeriod, passEligible } = (await courseOf(code))!;
   return (await saleStore.read())[code] ?? { priceCents, accessPeriod, passEligible };
 }
 export async function setSale(code: string, sale: CourseSale) {
@@ -66,8 +98,17 @@ export async function publish(code: string, version: Omit<Published, "watchRules
     ...(all[code]?.watchRules ?? firstWatchRules),
     { from: Date.now(), percent: version.rules.watchedPercent },
   ];
-  await publishedStore.write({ ...all, [code]: { ...version, watchRules } });
+  const freeId =
+    all[code]?.freeId ??
+    catalog.find((c) => c.code === code)?.syllabus[0]!.steps[0]!.id ??
+    version.modules.flatMap((m) => m.steps).find((s) => s.kind === "lesson")!.id;
+  await publishedStore.write({ ...all, [code]: { ...version, watchRules, freeId } });
 }
+/** Null while a new course was never published. */
+export const freeIdOf = async (code: string) =>
+  catalog.find((c) => c.code === code)?.syllabus[0]!.steps[0]!.id ??
+  (await publishedVersion(code))?.freeId ??
+  null;
 
 /**
  * The lowest rule since this moment. What was watched by then met it, so the lesson was done, and
@@ -81,6 +122,8 @@ export const watchedPercentSince = ({ watchRules }: LiveCourse, savedAt: number)
   );
 
 export type LiveCourse = CatalogCourse & {
+  /** False once it was taken offline: whoever could open it still can. */
+  published: boolean;
   rules: Published["rules"];
   watchRules: Published["watchRules"];
   /** With the right answers: never spread this into a response. */
@@ -93,12 +136,17 @@ export type LiveCourse = CatalogCourse & {
   freeId: string;
 };
 
-function liveCourse(course: CatalogCourse, version: Published | undefined): LiveCourse {
+function liveCourse(
+  course: CatalogCourse,
+  version: Published | undefined,
+  published: boolean,
+): LiveCourse {
   const steps = course.syllabus.flatMap((m) => m.steps);
-  const freeId = steps[0]!.id;
+  const freeId = steps[0]?.id ?? version!.freeId!;
   if (!version)
     return {
       ...course,
+      published,
       rules: rulesOf(course.code),
       watchRules: firstWatchRules,
       quizzes: Object.fromEntries(
@@ -111,6 +159,7 @@ function liveCourse(course: CatalogCourse, version: Published | undefined): Live
   const { modules, quizzes, rules, watchRules } = version;
   return {
     ...course,
+    published,
     // A version approved before quizzes could be timed has no such rule.
     rules: { ...rules, quizMinutes: rules.quizMinutes ?? null },
     watchRules,
@@ -134,10 +183,21 @@ function liveCourse(course: CatalogCourse, version: Published | undefined): Live
 }
 
 export async function liveCourses() {
-  const [published, sales] = await Promise.all([publishedStore.read(), saleStore.read()]);
-  return catalog.map((course) =>
-    liveCourse({ ...course, ...sales[course.code] }, published[course.code]),
-  );
+  const [courses, versions, sales, offline] = await Promise.all([
+    allCourses(),
+    publishedStore.read(),
+    saleStore.read(),
+    unpublishedStore.read(),
+  ]);
+  return courses
+    .filter((c) => c.syllabus.length > 0 || versions[c.code])
+    .map((course) =>
+      liveCourse(
+        { ...course, ...sales[course.code] },
+        versions[course.code],
+        !offline[course.code],
+      ),
+    );
 }
 export const liveCourseOf = async (code: unknown) =>
   (await liveCourses()).find((c) => c.code === code);

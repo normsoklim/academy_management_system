@@ -2,6 +2,17 @@
 
 Newest entry first. Use the handoff template in `AGENT.md`.
 
+## 2026-12-30 | Finish the online courses: publishing, new courses, student progress, reports, discount codes (D59) | done on mocks
+
+- Branch: main.
+- Done: (1) Trainer Management and the Administrator unpublish a course and publish it again, with a reason; nobody loses access. (2) The Administrator makes a new online course; the system gives the code and the course stays hidden until its first approval. (3) Staff see the students of a course and the progress of each one, without contact details, payments or answers. (4) Reports has "Learning activity", and the Finance report compares single courses with the learning pass. (5) A discount code works when paying for a single online course, never for the pass, and never on top of another discount.
+- Not done: a new course does not appear in the public catalog, which is still a static list (T3.8), and hiding an unpublished one leaves the result count one too high. The course list shows 0 learners for a course made here. Sample payments have no online sales, so the income part is empty until something is bought. The learning report uses fixed sample activity. The checkout of a seat takes no code yet.
+- Next step: get answers to the rules marked (proposed) in D59, then settle the permission names with the backend (entry below).
+- Files touched: frontend/src/mocks/phase2 (published, studio, learning, learning-orders, online-prices, promo-codes, new student-progress and learning-reports), frontend/src/features/{admin/online-courses,admin/reports,admin/finance,learning,catalog,checkout}, frontend/src/app/admin/online-courses/[code]/students, messages, e2e, docs, CLAUDE.md, AGENT.md.
+- Checks: lint ✓, typecheck ✓, unit tests ✓ (904), all 105 browser tests ✓, builds with the LMS flag on and off ✓, new staff screens looked at in 375 and 1280 px. Two advisor reviews and two code reviews; their findings are fixed.
+- Blockers / questions: the business decides the (proposed) rules in D59, among them whether one student may use a code more than once. The new Khmer texts need a native check.
+- Requests for backend: review everything marked D59 in `docs/api-contract.md`. Codes of scheduled and online courses need one list with a unique constraint. The use limit of a code must be checked and stored in one atomic step.
+
 ## 2026-12-30 | Email verification: say when the check itself failed | done on mocks
 
 - Branch: main.

@@ -2606,7 +2606,8 @@
         "registrations": "Registrations",
         "attendance": "Attendance",
         "certificates": "Certificates",
-        "memberships": "Memberships"
+        "memberships": "Memberships",
+        "learning": "Learning activity"
       },
       "attendance": {
         "loading": "Loading attendance…",
@@ -2705,6 +2706,36 @@
           "renewed": "Renewed",
           "cancelled": "Cancelled",
           "expired": "Expired"
+        }
+      },
+      "learning": {
+        "from": "From",
+        "to": "To",
+        "loading": "Loading learning activity…",
+        "loadError": "The learning report could not be loaded.",
+        "empty": "No learning activity for these filters.",
+        "byCourse": "By course",
+        "period": {
+          "title": "By period",
+          "lead": "A learner active in two periods counts in each, but only once in the total."
+        },
+        "columns": {
+          "period": "Period",
+          "course": "Course",
+          "title": "Course title",
+          "category": "Category",
+          "activeLearners": "Active learners",
+          "lessonsFinished": "Lessons finished",
+          "quizTries": "Quiz tries",
+          "quizPass": "Quiz tries passed",
+          "coursesFinished": "Courses finished"
+        },
+        "hints": {
+          "activeLearners": "Each person counts once",
+          "lessonsFinished": "In this period",
+          "quizTries": "Passed and failed",
+          "quizPass": "Share of all tries",
+          "coursesFinished": "In this period"
         }
       }
     },
@@ -3526,7 +3557,8 @@
           "early_bird": "Early bird",
           "fifty_off": "50% off",
           "buy_one_get_one": "Buy 1 Get 1",
-          "group": "Group"
+          "group": "Group",
+          "code": "Discount code"
         },
         "period": {
           "title": "Gross revenue by period",
@@ -3561,6 +3593,25 @@
           "used": "Used",
           "amount": "Discount amount"
         }
+      },
+      "online": {
+        "title": "Online course income",
+        "lead": "Single courses compared with the learning pass. Refunds count on the day they were made.",
+        "empty": "No single course or learning pass payments in this period.",
+        "comparison": "Single courses and learning pass",
+        "single": "Single courses",
+        "pass": "Learning pass",
+        "total": "Total",
+        "byPeriod": "Net by period",
+        "byCourse": "Single courses by course",
+        "noCourses": "No single course sales in this period.",
+        "columns": {
+          "product": "Product",
+          "sold": "Sold",
+          "paid": "Paid",
+          "share": "Share of net"
+        },
+        "filterNote": "Only the dates and the grouping apply here. The other filters do not."
       }
     },
     "promotions": {
@@ -4406,7 +4457,11 @@
           "fileAdded": "File added to “{lesson}”: {title}",
           "fileRemoved": "File removed from “{lesson}”: {title}",
           "quizMinutes": "Time for each quiz, in minutes: {to}. It was {from}."
-        }
+        },
+        "newNote": "This is a new course. Approving publishes it.",
+        "unpublishedNote": "This course is unpublished. Approving does not publish it again.",
+        "approveOffline": "Approve",
+        "approveOfflineLabel": "Approve: {course}"
       },
       "dialog": {
         "approve": {
@@ -4426,12 +4481,44 @@
         "cancel": "Cancel",
         "saving": "Saving...",
         "forbidden": "You are not allowed to review this course.",
-        "generic": "The decision could not be saved. Try again."
+        "generic": "The decision could not be saved. Try again.",
+        "approveNew": {
+          "title": "Approve and go live?",
+          "text": "{course} is published at once. Learners can find and buy it.",
+          "confirm": "Approve and go live"
+        },
+        "approveOffline": {
+          "title": "Approve the change?",
+          "text": "Those who have {course} see the new version at once. It stays unpublished. This cannot be undone.",
+          "confirm": "Approve"
+        }
       },
       "notice": {
         "approved": "Approved. Learners of {course} now see the new version.",
         "sentBack": "{course} was sent back.",
-        "decided": "The change to {course} was already decided. The list has been updated."
+        "decided": "The change to {course} was already decided. The list has been updated.",
+        "approvedNew": "Approved. {course} is now published.",
+        "approvedOffline": "Approved. {course} is still unpublished."
+      },
+      "availability": {
+        "new": "Not published yet",
+        "unpublished": "Unpublished"
+      },
+      "draftState": {
+        "live": "No changes",
+        "editing": "Being edited",
+        "in_review": "In review"
+      },
+      "new": {
+        "open": "New course",
+        "title": "New online course",
+        "description": "The system makes the course code. The course stays hidden until it is approved.",
+        "confirm": "Create course",
+        "choose": "Choose...",
+        "about": "Description",
+        "academyTeam": "Academy team",
+        "trainersError": "The trainers could not be loaded.",
+        "codesUsedUp": "No course code is left for this category this year."
       }
     },
     "onlineResults": {
@@ -4487,7 +4574,8 @@
         "mostMissed": "Most missed question",
         "attempts": "Tries",
         "average": "Average score"
-      }
+      },
+      "students": "Students"
     },
     "courseAccess": {
       "subtitle": "Who can watch which online course, and until when",
@@ -4591,13 +4679,24 @@
       "status": {
         "live": "Live. Learners see this version.",
         "editing": "Live, with saved edits that learners do not see yet.",
-        "in_review": "In review. Learners keep the current version until the change is approved."
+        "in_review": "In review. Learners keep the current version until the change is approved.",
+        "new": "Learners cannot find this course until it is approved.",
+        "unpublished": "It cannot be found or bought. Those who have it keep it.",
+        "offline": {
+          "live": "No changes are waiting.",
+          "editing": "Saved edits are not approved yet.",
+          "in_review": "In review."
+        }
       },
       "notice": {
         "saved": "Changes saved.",
         "sent": "Sent to the Academic Team. Learners keep the current version until it is approved.",
         "videoAdded": "Lesson added. The video is processing.",
-        "fileAdded": "File added. Learners see it once the change is approved."
+        "fileAdded": "File added. Learners see it once the change is approved.",
+        "sentNew": "Sent to the Academic Team. The course is published when it is approved.",
+        "published": "The course is published again.",
+        "unpublished": "The course is unpublished.",
+        "stale": "Someone else changed this first. The course has been loaded again."
       },
       "tabs": {
         "lessons": "Lessons",
@@ -4623,8 +4722,8 @@
         "addQuiz": "Add quiz",
         "quizAdded": "Quiz added at the end of the module. Give it a name, then add its questions on the Quiz tab.",
         "removeTitle": "Remove {title}?",
-        "removeLesson": "Learners keep this lesson until the change is approved. After you save, you cannot bring it back.",
-        "removeQuiz": "Its questions are deleted too. Learners keep this quiz until the change is approved. After you save, you cannot bring it back.",
+        "removeLesson": "The course loses this lesson once the change is approved. After you save, you cannot bring it back.",
+        "removeQuiz": "Its questions are deleted too. The course loses this quiz once the change is approved. After you save, you cannot bring it back.",
         "removeConfirm": "Remove",
         "removed": "{title} was removed."
       },
@@ -4647,7 +4746,7 @@
         "add": "Add video",
         "readOnly": "Videos cannot be added while the course is read-only.",
         "progress": "Processing {title}",
-        "processed": "{percent}% processed. The old version stays live until this one is approved."
+        "processed": "{percent}% processed. Learners see it once it is approved."
       },
       "quiz": {
         "none": "This course has no quiz.",
@@ -4698,8 +4797,9 @@
         "none": "None",
         "form": {
           "intro": "Saved changes count at once, without a review. People who already bought the course keep the access they paid for.",
-          "price": "Price for one course (USD)",
-          "count": "Access after buying",
+          "price": "Price (USD)",
+          "count": "Open for",
+          "countHint": "How long a student can use the course after paying, such as 6 months. Then it locks until they buy it again.",
           "unit": "Days or months",
           "day": "Days",
           "month": "Months",
@@ -4713,7 +4813,8 @@
             "countInvalid": "Enter a whole number, at most 36 months or 1,095 days.",
             "forbidden": "Only an administrator can change the price and access.",
             "generic": "The price and access could not be saved. Try again."
-          }
+          },
+          "savedOffline": "Price and access saved."
         }
       },
       "send": {
@@ -4730,6 +4831,12 @@
       "errors": {
         "titleRequired": "Enter a name.",
         "titleTooLong": "Use at most 120 characters.",
+        "categoryRequired": "Choose a category.",
+        "levelRequired": "Choose a level.",
+        "languageRequired": "Choose a language.",
+        "descriptionRequired": "Enter a description.",
+        "descriptionTooLong": "Use at most 500 characters.",
+        "trainerInvalid": "Choose a trainer from the list.",
         "textRequired": "Enter the question.",
         "textTooLong": "Use at most 500 characters.",
         "optionRequired": "Enter the answer or remove it.",
@@ -4744,7 +4851,7 @@
         "invalid": "Some fields need fixing before this can be saved.",
         "version_conflict": "Someone else saved a newer version. Your text is still here. Loading the newer version loses your unsaved changes.",
         "in_review": "This course is now in review and cannot be changed.",
-        "not_ready": "This course is not ready. A video is still processing or failed, a module has no lessons, or a quiz has no questions.",
+        "not_ready": "This course is not ready. It needs at least one lesson, every module needs a lesson or quiz, every quiz needs questions, and no video may still be processing or have failed.",
         "nothing_to_review": "There is nothing to review: no changes were saved since the live version.",
         "forbidden": "You are not allowed to do this.",
         "generic": "That did not work. Try again.",
@@ -4770,6 +4877,15 @@
         "nameHint": "For example: Contract checklist",
         "sample": "Sample upload: the file is listed, but it is not sent anywhere yet. Unsaved changes are saved first.",
         "add": "Add file"
+      },
+      "publish": {
+        "unpublish": "Unpublish",
+        "again": "Publish again",
+        "unpublishTitle": "Unpublish this course?",
+        "unpublishText": "{course} can no longer be found or bought. Nobody loses access.",
+        "publishTitle": "Publish this course again?",
+        "publishText": "Learners can find and buy {course} again.",
+        "reason": "Reason, kept in the log"
       }
     },
     "coursePreview": {
@@ -4783,6 +4899,56 @@
       "question": "Question {n} of {total}",
       "quizEnd": "This is the last question. Students hand in their answers here.",
       "noQuestions": "This quiz has no questions yet."
+    },
+    "onlineStudents": {
+      "title": "Students",
+      "subtitle": "Who has or had {code}, and how far they got",
+      "back": "Back to results",
+      "searchPlaceholder": "Search name or student ID",
+      "columns": {
+        "student": "Student",
+        "progress": "Progress",
+        "finished": "Finished",
+        "lastActive": "Last active"
+      },
+      "progress": "{done} of {total}",
+      "notFinished": "Not finished",
+      "notRecorded": "Not recorded",
+      "empty": "No students yet.",
+      "retry": "Try again",
+      "notFoundTitle": "Course not found",
+      "notFoundText": "It does not exist or you do not have access to it.",
+      "loadErrorTitle": "The students could not be loaded",
+      "loadErrorText": "Check your connection and try again.",
+      "detail": {
+        "title": "Student progress",
+        "subtitle": "{id}, {course}",
+        "back": "All students",
+        "loading": "Loading progress...",
+        "notFoundTitle": "Student not found",
+        "notFoundText": "This student never had this course, or you do not have access to it.",
+        "loadErrorTitle": "The progress could not be loaded",
+        "accessEnded": "Their access has ended. The progress is kept.",
+        "stepsDone": "Steps done",
+        "certificate": "Certificate",
+        "certificateStatus": {
+          "not_ready": "Not ready",
+          "awaiting_approval": "Waiting for approval",
+          "issued": "Issued"
+        },
+        "module": "{number}. {title}",
+        "notTried": "Not tried",
+        "lesson": {
+          "done": "Done",
+          "watched": "{percent}% watched",
+          "notStarted": "Not started"
+        },
+        "quiz": {
+          "passed": "Passed, {count, plural, one {# try} other {# tries}}, best {percent}%",
+          "notPassed": "Not passed, {count, plural, one {# try} other {# tries}}, best {percent}%",
+          "passedNoRecord": "Passed, no tries recorded"
+        }
+      }
     }
   },
   "Search": {
@@ -4959,7 +5125,8 @@
       "free_course_not_eligible": "The course you chose is not part of this offer.",
       "limit_reached": "All places in this offer have been used.",
       "outside_period": "This offer is not running now."
-    }
+    },
+    "code": "Code {code}"
   },
   "GroupEnroll": {
     "crumb": "Group registration",
@@ -5233,7 +5400,8 @@
       "orPassText": "{price} a month opens {count, plural, one {# course} other {# courses}}, and this is one of them.",
       "howPass": "How the pass works",
       "promotionUntil": "{name}, until {date}",
-      "was": "Was {price}"
+      "was": "Was {price}",
+      "noLongerSold": "This course is no longer sold. It stays open for you."
     },
     "pass": {
       "title": "Learning pass",
@@ -5511,6 +5679,22 @@
         "notYet": "The pass opens once the payment is confirmed.",
         "done": "Your pass is active",
         "until": "{categories} are open until {date}."
+      },
+      "promo": {
+        "label": "Discount code",
+        "apply": "Apply",
+        "applying": "Checking…",
+        "remove": "Remove",
+        "removeName": "Remove code {code}",
+        "applied": "Code {code} is applied. The total is {total}.",
+        "removed": "The code is removed. The total is {total}.",
+        "paymentStarted": "A payment was already started, so the code cannot change.",
+        "codeRequired": "Enter a code.",
+        "codeInvalid": "This code cannot be used.",
+        "codeNotForCourse": "This code is not for this course.",
+        "codeNotBetter": "Your current discount is as good or better, so this code was not used.",
+        "failed": "The code could not be applied. Try again.",
+        "courseUnavailable": "This course is no longer sold, so the code of this order cannot change."
       }
     }
   }

@@ -12,10 +12,13 @@ import { setQuery } from "@/components/admin/query";
 import { adminTable } from "@/components/admin/table";
 import { CATEGORY_STYLE } from "@/components/ui/category-badge";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { useSession } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
 
 import {
   ADMIN_BTN_OUTLINE,
+  ADMIN_BTN_RED,
   ADMIN_CELL_LINK,
   ADMIN_PANEL,
   AdminPageHeader,
@@ -23,7 +26,8 @@ import {
 } from "../components/AdminPage";
 import { useLoad } from "../payments/useLoad";
 import { getStudioCourses, type StudioCourse, type StudioState } from "./api";
-import { ReviewDialogBody, ReviewPanel, type Decision } from "./ReviewPanel";
+import { NewCourseDialog } from "./NewCourseDialog";
+import { AvailabilityChip, ReviewDialogBody, ReviewPanel, type Decision } from "./ReviewPanel";
 
 const STATUSES: StudioState[] = ["live", "in_review", "editing"];
 const STATE_TEXT: Record<StudioState, string> = {
@@ -31,6 +35,15 @@ const STATE_TEXT: Record<StudioState, string> = {
   in_review: "text-admin-warn-text",
   editing: "text-[#0369a1]",
 };
+type NoticeKey = "approved" | "approvedNew" | "approvedOffline" | "sentBack" | "decided";
+const APPROVED = {
+  published: "approved",
+  new: "approvedNew",
+  unpublished: "approvedOffline",
+} as const;
+// "Live" means learners can find it, so a new or unpublished course never counts as that.
+const matches = (c: StudioCourse, status: StudioState) =>
+  c.state === status && (status !== "live" || c.availability === "published");
 const columnHelper = adminTable.createAppColumnHelper<StudioCourse>();
 const link = cn(ADMIN_CELL_LINK, "inline-flex min-h-11 min-w-11 items-center justify-center");
 // The table's headings do not wrap by themselves, and these two are long.
@@ -51,16 +64,18 @@ export function CoursesScreen() {
   // The target stays set while the dialog fades out, so its content does not vanish first.
   const [target, setTarget] = useState<{ course: StudioCourse; decision: Decision }>();
   const [open, setOpen] = useState(false);
-  const [notice, setNotice] = useState<{
-    key: "approved" | "sentBack" | "decided";
-    course: string;
-  }>();
+  const [notice, setNotice] = useState<{ key: NoticeKey; course: string }>();
+  const { user } = useSession();
+  const [creating, setCreating] = useState(false);
   const busy = useRef(false);
   const done = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
 
-  function close(key: "approved" | "sentBack" | "decided", course: string) {
+  const stateText = (c: StudioCourse) =>
+    t(c.availability === "published" ? `state.${c.state}` : `draftState.${c.state}`);
+
+  function close(key: NoticeKey, course: string) {
     done.current = true;
     setNotice({ key, course });
     setOpen(false);
@@ -87,20 +102,36 @@ export function CoursesScreen() {
         </div>
       ),
     }),
-    columnHelper.accessor((c) => t(`state.${c.state}`), {
-      id: "status",
-      header: t("columns.status"),
-      cell: ({ row: { original: c } }) => (
-        <div className="min-w-40">
-          <p className={cn("font-semibold", STATE_TEXT[c.state])}>{t(`state.${c.state}`)}</p>
-          {c.canEdit && c.sentBack ? (
-            <p className="mt-0.5 max-w-64 text-[12px] break-words text-destructive">
-              {t("sentBackComment", { comment: c.sentBack.comment })}
+    columnHelper.accessor(
+      (c) =>
+        c.availability === "published"
+          ? stateText(c)
+          : `${t(`availability.${c.availability}`)} ${stateText(c)}`,
+      {
+        id: "status",
+        header: t("columns.status"),
+        cell: ({ row: { original: c } }) => (
+          <div className="min-w-40">
+            <AvailabilityChip availability={c.availability} className="mb-1" />
+            <p
+              className={cn(
+                "font-semibold",
+                c.availability !== "published" && c.state === "live"
+                  ? "text-admin-muted"
+                  : STATE_TEXT[c.state],
+              )}
+            >
+              {stateText(c)}
             </p>
-          ) : null}
-        </div>
-      ),
-    }),
+            {c.canEdit && c.sentBack ? (
+              <p className="mt-0.5 max-w-64 text-[12px] break-words text-destructive">
+                {t("sentBackComment", { comment: c.sentBack.comment })}
+              </p>
+            ) : null}
+          </div>
+        ),
+      },
+    ),
     columnHelper.accessor("learners", { header: t("columns.learners"), enableGlobalFilter: false }),
     columnHelper.accessor("finished", { header: t("columns.finished"), enableGlobalFilter: false }),
     // Undefined, not null, so that the table can keep empty values last both ways.
@@ -149,7 +180,17 @@ export function CoursesScreen() {
 
   return (
     <section className="flex flex-col gap-5">
-      <AdminPageHeader title={t("title")} subtitle={t("subtitle")} />
+      <AdminPageHeader
+        title={t("title")}
+        subtitle={t("subtitle")}
+        actions={
+          user && can(user.role, "online.sale") ? (
+            <Button type="button" className={ADMIN_BTN_RED} onClick={() => setCreating(true)}>
+              {t("new.open")}
+            </Button>
+          ) : null
+        }
+      />
       {notice ? (
         <p
           ref={noticeRef}
@@ -198,7 +239,7 @@ export function CoursesScreen() {
               />
             ))}
           <DataTable
-            data={(courses ?? []).filter((c) => !status || c.state === status)}
+            data={(courses ?? []).filter((c) => !status || matches(c, status))}
             columns={columns}
             getRowId={(c) => c.code}
             caption={t("title")}
@@ -216,7 +257,7 @@ export function CoursesScreen() {
                   <FilterPill
                     key={key ?? "all"}
                     active={status === key}
-                    count={courses?.filter((c) => !key || c.state === key).length}
+                    count={courses?.filter((c) => !key || matches(c, key)).length}
                     onClick={() => setQuery({ status: key ?? "" })}
                   >
                     {t(key ? `filters.${key}` : "filters.all")}
@@ -227,6 +268,10 @@ export function CoursesScreen() {
           />
         </>
       )}
+
+      {creating ? (
+        <NewCourseDialog noticeRef={noticeRef} onClose={() => setCreating(false)} />
+      ) : null}
 
       <Dialog
         open={open}
@@ -252,7 +297,9 @@ export function CoursesScreen() {
                 list.set((all) =>
                   all.map((c) => (c.code === course.code ? { ...course, changes: [] } : c)),
                 );
-                close(target.decision === "approve" ? "approved" : "sentBack", course.title);
+                // As it was before the decision, which publishes a new course.
+                const approved = APPROVED[target.course.availability];
+                close(target.decision === "approve" ? approved : "sentBack", course.title);
               }}
               onStale={() => {
                 list.refresh();

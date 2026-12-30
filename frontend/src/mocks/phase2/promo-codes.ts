@@ -4,12 +4,20 @@ import { z } from "zod";
 import {
   promoCodeSchema,
   type CodeAction,
+  type CodeScope,
   type CodeStatus,
   type PromoCode,
 } from "@/features/admin/promotions/codes";
 import { cambodiaDay } from "@/features/admin/registrations/rules";
 
 import { invalid } from "../session";
+import {
+  inReview,
+  isAttemptOf,
+  ordersStore,
+  paymentsStore,
+  type StoredOrder,
+} from "./checkout-store";
 import { percentOf } from "./promotions-pricing";
 import { fieldErrors, mockStore, problem, recordAudit, requirePermission } from "./store";
 import { readSettings } from "./system";
@@ -62,8 +70,79 @@ export function codeStatus(c: StoredCode, today = cambodiaDay(new Date().toISOSt
   return c.startsOn !== null && today < c.startsOn ? "scheduled" : "live";
 }
 
-const view = ({ state, discountGivenCents, ...c }: StoredCode): PromoCode => ({
+/**
+ * The codes with what orders did with them, on top of the seed numbers: `usedCount` and the money
+ * count paid orders, `held` the unpaid ones that keep a use. Never write these back to the store.
+ */
+export async function readCodes(skip?: (order: StoredOrder) => boolean) {
+  const [codes, orders, payments] = await Promise.all([
+    promoCodesStore.read(),
+    ordersStore.read(),
+    paymentsStore.read(),
+  ]);
+  const uses = orders.flatMap((order) => {
+    const applied = order.quote.discounts.filter((d) => d.applied && d.source === "code");
+    if (!applied.length) return [];
+    const attempts = payments.filter(isAttemptOf(order));
+    const paid = Boolean(order.freeAt) || attempts.some((p) => p.paidAt);
+    // A closed order keeps its use while Finance still checks its late payment.
+    const held = !paid && (!order.closed || attempts.some(inReview)) && !skip?.(order);
+    return applied.map((d) => ({ ...d, paid, held }));
+  });
+  return codes.map((c) => {
+    const mine = uses.filter((u) => u.promotionId === c.code);
+    const paid = mine.filter((u) => u.paid);
+    return {
+      ...c,
+      usedCount: c.usedCount + paid.length,
+      discountGivenCents: c.discountGivenCents + paid.reduce((sum, u) => sum + u.amountCents, 0),
+      held: mine.filter((u) => u.held).length,
+    };
+  });
+}
+
+/** The online courses each scope covers, by category. */
+const COVERS: Record<CodeScope, (category: string) => boolean> = {
+  all: () => true,
+  ai: (c) => c === "AI",
+  law: (c) => c === "LAW",
+  bus_hr: (c) => c === "BUS" || c === "HR",
+  webinars: () => false,
+};
+
+/** A code a student may use on this online course now. One answer for every code that is not live. */
+export async function usableCode(
+  code: string,
+  category: string,
+  skip: (order: StoredOrder) => boolean,
+) {
+  const found = (await readCodes(skip)).find((c) => c.code === code);
+  // Held uses count against the limit, so it cannot be passed.
+  if (!found || codeStatus({ ...found, usedCount: found.usedCount + found.held }) !== "live")
+    return "codeInvalid";
+  return COVERS[found.scope](category) ? found : "codeNotForCourse";
+}
+
+const promoBody = z.object({
+  promoCode: z.string().max(40).trim().toUpperCase().min(1).nullish(),
+});
+
+/** The asked code of an order: undefined keeps the one applied, null removes it. */
+export async function readPromoCode(request: Request) {
+  const text = await request.text();
+  if (!text) return undefined;
+  let body: unknown = null;
+  try {
+    body = JSON.parse(text);
+  } catch {}
+  const parsed = promoBody.safeParse(body);
+  return parsed.success ? parsed.data.promoCode : fieldErrors({ promoCode: "codeInvalid" });
+}
+
+// JSON drops the undefined key, so `held` never reaches the client.
+const view = ({ state, discountGivenCents, ...c }: StoredCode & { held?: number }): PromoCode => ({
   ...c,
+  ...{ held: undefined },
   status: codeStatus({ state, discountGivenCents, ...c }),
 });
 
@@ -91,7 +170,7 @@ export const promoCodeHandlers: RequestHandler[] = [
     await delay(300);
     const me = await requirePermission(cookies, "promotions.manage");
     if (me instanceof Response) return me;
-    const all = await promoCodesStore.read();
+    const all = await readCodes();
     const { memberPercent, earlyBirdPercent, earlyBirdDays, groupTiers } = await readSettings();
     return HttpResponse.json({
       promoCodes: all.map(view),
@@ -111,9 +190,7 @@ export const promoCodeHandlers: RequestHandler[] = [
     if (bad) return bad;
     const input = checkSchema.parse(await request.json());
     if (input.attendeeCount >= 20) return problem(409, "quote_required");
-    const found = input.code
-      ? (await promoCodesStore.read()).find((c) => c.code === input.code)
-      : undefined;
+    const found = input.code ? (await readCodes()).find((c) => c.code === input.code) : undefined;
     if (input.code && !found) return problem(404, "promo_code_not_found");
     // shortcut: discountStacking is ignored (D17 default is off); add it if the setting is ever used.
     const settings = await readSettings();
@@ -175,7 +252,7 @@ export const promoCodeHandlers: RequestHandler[] = [
     const me = await requirePermission(cookies, "promotions.manage");
     if (me instanceof Response) return me;
     const all = await promoCodesStore.read();
-    const found = all.find((c) => c.code === params.code);
+    const found = (await readCodes()).find((c) => c.code === params.code);
     const move = MOVES[params.action as CodeAction];
     if (!found || !move) return problem(404, "promo_code_not_found");
     const from = codeStatus(found);
@@ -184,7 +261,10 @@ export const promoCodeHandlers: RequestHandler[] = [
     // A draft needs dates that have not passed before it can be scheduled.
     if (from !== move.from || (params.action === "schedule" && (!found.endsOn || to === "ended")))
       return problem(409, "invalid_state");
-    await promoCodesStore.write(all.map((c) => (c === found ? updated : c)));
+    // The stored row keeps its own numbers.
+    await promoCodesStore.write(
+      all.map((c) => (c.code === found.code ? { ...c, state: move.to } : c)),
+    );
     await recordAudit(me, {
       action: "promotion.updated",
       objectType: "promotion",

@@ -20,7 +20,7 @@ import { isMember } from "./memberships";
 import { onlineQuote } from "./online-prices";
 import { pricedCourses, readPromotions } from "./promotions";
 import { percentOf, priceQuote, promotionState } from "./promotions-pricing";
-import { saleOf } from "./published";
+import { availabilityOf, saleOf } from "./published";
 import { publicBatches, publicSeatFields } from "./public-seats";
 import { fieldErrors, problem } from "./store";
 import { readSettings } from "./system";
@@ -189,7 +189,15 @@ export const coursePricesHandlers: RequestHandler[] = [
     const query = parseCatalogQuery(
       Object.fromEntries([...params.keys()].map((key) => [key, params.getAll(key)])),
     );
-    const { items, total, page, totalPages } = paginate(catalogItems(query), query.page);
+    const { items: all, total, page, totalPages } = paginate(catalogItems(query), query.page);
+    // shortcut: pages are cut from the static catalog, so a new online course is not in it and an
+    // unpublished one only leaves a shorter page; the API filters first (T3.8).
+    const offered = await Promise.all(
+      all.map(
+        async (c) => c.mode !== "online_video" || (await availabilityOf(c.code)) === "published",
+      ),
+    );
+    const items = all.filter((_, i) => offered[i]);
     const asMember = await member(cookies);
     const email = (await hasActiveSession(cookies)) ? sessionEmail(cookies) : null;
     const courses = await Promise.all(

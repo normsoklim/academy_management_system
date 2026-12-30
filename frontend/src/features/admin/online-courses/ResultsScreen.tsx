@@ -35,9 +35,14 @@ export function ResultsScreen({ code }: { code: string }) {
         <Link href="/admin/online-courses">{t("back")}</Link>
       </Button>
       {load.error === 404 ? null : (
-        <Button asChild variant="outline" className={ADMIN_BTN_OUTLINE}>
-          <Link href={`/admin/online-courses/${code}`}>{t("edit")}</Link>
-        </Button>
+        <>
+          <Button asChild variant="outline" className={ADMIN_BTN_OUTLINE}>
+            <Link href={`/admin/online-courses/${code}/students`}>{t("students")}</Link>
+          </Button>
+          <Button asChild variant="outline" className={ADMIN_BTN_OUTLINE}>
+            <Link href={`/admin/online-courses/${code}`}>{t("edit")}</Link>
+          </Button>
+        </>
       )}
     </>
   );
