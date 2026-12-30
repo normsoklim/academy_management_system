@@ -1,0 +1,388 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Design tokens taken from the clickable prototype ("A&A Training section replica").
+ * Colors were sampled from the rendered prototype; do not add new brand colors here
+ * without checking the prototype first.
+ */
+
+@theme inline {
+  /* shadcn/ui semantic colors */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Brand */
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-section-from: var(--brand-section-from);
+  --color-brand-section-to: var(--brand-section-to);
+  --color-ink: var(--ink);
+  --color-cream: var(--cream);
+  --color-charcoal: var(--charcoal);
+  --color-charcoal-from: var(--charcoal-from);
+  --color-footer: var(--footer);
+  --color-nav-pill: var(--nav-pill);
+  --color-gold: var(--gold);
+  --color-gold-light: var(--gold-light);
+  --color-gold-deep: var(--gold-deep);
+
+  /* Admin portal: warm off-white canvas, deep green-black sidebar, flat white cards */
+  --color-admin-bg: var(--admin-bg);
+  --color-admin-border: var(--admin-border);
+  --color-admin-ink: var(--admin-ink);
+  --color-admin-muted: var(--admin-muted);
+  --color-admin-soft: var(--admin-soft);
+  --color-admin-line: var(--admin-line);
+  --color-admin-control: var(--admin-control);
+  --color-admin-sidebar: var(--admin-sidebar);
+  --color-admin-sidebar-active: var(--admin-sidebar-active);
+  --color-admin-brand: var(--admin-brand);
+  --color-admin-warn-bg: var(--admin-warn-bg);
+  --color-admin-warn-text: var(--admin-warn-text);
+
+  /* Online LMS */
+  --color-lms-bg: var(--lms-bg);
+  --color-lms-line: var(--lms-line);
+  --color-lms-track: var(--lms-track);
+  --color-lms-control: var(--lms-control);
+  --color-lms-chip: var(--lms-chip);
+  --color-lms-nav: var(--lms-nav);
+  --color-lms-muted: var(--lms-muted);
+  --color-lms-rule: var(--lms-rule);
+  --color-lms-icon: var(--lms-icon);
+  --color-lms-body: var(--lms-body);
+  --color-lms-green: var(--lms-green);
+  --color-lms-dark: var(--lms-dark);
+  --color-lms-dark-muted: var(--lms-dark-muted);
+  --color-lms-tint: var(--lms-tint);
+  --color-lms-red: var(--lms-red);
+  --color-lms-red-deep: var(--lms-red-deep);
+  --color-lms-red-tint: var(--lms-red-tint);
+  --color-lms-ai: var(--lms-ai);
+  --color-lms-law: var(--lms-law);
+  --color-lms-tax: var(--lms-tax);
+  --color-lms-hr: var(--lms-hr);
+  --color-lms-it: var(--lms-it);
+  --color-lms-bus: var(--lms-bus);
+
+  /* Course categories (short codes only) */
+  --color-cat-ai: var(--cat-ai);
+  --color-cat-ai-soft: var(--cat-ai-soft);
+  --color-cat-ai-strong: var(--cat-ai-strong);
+  --color-cat-law: var(--cat-law);
+  --color-cat-law-soft: var(--cat-law-soft);
+  --color-cat-tax: var(--cat-tax);
+  --color-cat-tax-soft: var(--cat-tax-soft);
+  --color-cat-hr: var(--cat-hr);
+  --color-cat-hr-soft: var(--cat-hr-soft);
+  --color-cat-it: var(--cat-it);
+  --color-cat-it-soft: var(--cat-it-soft);
+  --color-cat-bus: var(--cat-bus);
+  --color-cat-bus-soft: var(--cat-bus-soft);
+
+  /* Statuses */
+  --color-status-open: var(--status-open);
+  --color-status-open-soft: var(--status-open-soft);
+  --color-status-few: var(--status-few);
+  --color-status-few-soft: var(--status-few-soft);
+  --color-status-waitlist: var(--status-waitlist);
+  --color-status-waitlist-soft: var(--status-waitlist-soft);
+  --color-status-closed: var(--status-closed);
+  --color-status-closed-soft: var(--status-closed-soft);
+
+  /* Type */
+  --font-sans:
+    var(--font-google-sans-flex), var(--font-kantumruy-pro), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono: var(--font-google-sans-code), ui-monospace, monospace;
+
+  /* Radius: cards 16px, large panels 24px, buttons and chips are pills */
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.25);
+  --radius-2xl: calc(var(--radius) * 1.5);
+  --radius-3xl: calc(var(--radius) * 2);
+  --radius-4xl: calc(var(--radius) * 3);
+
+  /* Layout */
+  --container-site: 75rem;
+}
+
+/* Type scale (prototype at 1280px: hero 76px, section titles 52px, card titles 40px) */
+@theme {
+  --text-display: clamp(3rem, 1.9rem + 4.6vw, 4.75rem);
+  --text-display--line-height: 0.98;
+  --text-display--letter-spacing: -0.045em;
+  --text-display--font-weight: 800;
+  --text-mega: clamp(3.25rem, 1rem + 6.6vw, 6.75rem);
+  --text-mega--line-height: 0.95;
+  --text-mega--letter-spacing: -0.05em;
+  --text-mega--font-weight: 800;
+  --text-title: clamp(2.25rem, 1.65rem + 2.5vw, 3.25rem);
+  --text-title--line-height: 1.02;
+  --text-title--letter-spacing: -0.035em;
+  --text-title--font-weight: 800;
+  --text-subtitle: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+  --text-subtitle--line-height: 1.08;
+  --text-subtitle--letter-spacing: -0.03em;
+  --text-subtitle--font-weight: 700;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.7;
+}
+
+:root {
+  --radius: 1rem;
+
+  --background: #f9fbfc;
+  --foreground: #252422;
+  --card: #ffffff;
+  --card-foreground: #252422;
+  --popover: #ffffff;
+  --popover-foreground: #252422;
+  --primary: #d13a35; /* --brand is 4.05:1 under white text; this step is 4.81:1 (AA) */
+  --primary-foreground: #ffffff;
+  --secondary: #f5f4ef;
+  --secondary-foreground: #252422;
+  --muted: #f5f4ef;
+  --muted-foreground: #6a6863;
+  --accent: #f1f5f1;
+  --accent-foreground: #252422;
+  --destructive: #b63433;
+  --border: #e9e7e1;
+  --input: #e9e7e1;
+  --ring: #e93d36;
+
+  --brand: #e93d36;
+  --brand-deep: #b63433;
+  --brand-section-from: #d13a35;
+  --brand-section-to: #ab2a27;
+  --ink: #252422;
+  --cream: #f5f4ef;
+  --charcoal: #1d2220;
+  --charcoal-from: #3b3f3b;
+  --footer: #18211b;
+  --nav-pill: #f1f5f1;
+  /* Members only (asked for by the owner, 2026-12-24). Text on white uses --gold-deep (AA). */
+  --gold: #d4a94a;
+  --gold-light: #f4dfa3;
+  --gold-deep: #7d5a12;
+
+  /* Admin portal palette sampled from the A&A-AMS design screens */
+  --admin-bg: #f4f3f0;
+  --admin-border: #ece8e2;
+  --admin-ink: #252422;
+  --admin-muted: #68655f;
+  --admin-soft: #f7f5f1;
+  --admin-line: #f1efea;
+  --admin-control: #e3dfd8;
+  --admin-sidebar: #17211c;
+  --admin-sidebar-active: #303833;
+  --admin-brand: #c7212b;
+  --admin-warn-bg: #fdf1de;
+  --admin-warn-text: #8a4b05;
+
+  /* Online LMS, from its own design canvas ("A&A Academy online LMS", D58) */
+  --lms-bg: #f6f4ef;
+  --lms-line: #e8e4dd;
+  --lms-track: #e6e2da;
+  --lms-control: #c9c5bf;
+  --lms-chip: #d8d3ca;
+  --lms-nav: #f1f5f2;
+  --lms-muted: #5f5c56;
+  --lms-rule: #dad5cc;
+  --lms-icon: #6f6b64;
+  --lms-body: #4c4944;
+  --lms-green: #166534;
+  --lms-dark: #1f1d1b;
+  --lms-dark-muted: #cfcbc4;
+  --lms-tint: #efebff;
+  --lms-red: #d8161e;
+  --lms-red-deep: #b8141b;
+  --lms-red-tint: #fdf3f2;
+  --lms-ai: #5b3fd9;
+  --lms-law: #1e3a8a;
+  --lms-tax: #a3530a;
+  --lms-hr: #0f766e;
+  --lms-it: #0369a1;
+  --lms-bus: #15803d;
+
+  --cat-ai: #5140b2;
+  --cat-ai-soft: #edebfc;
+  --cat-ai-strong: #5641d0;
+  --cat-law: #1f3074;
+  --cat-law-soft: #e8eef8;
+  --cat-tax: #8e511c;
+  --cat-tax-soft: #f9efe4;
+  --cat-hr: #316762;
+  --cat-hr-soft: #e5f3f1;
+  --cat-it: #2a5e85;
+  --cat-it-soft: #e3f0f8;
+  --cat-bus: #377440;
+  --cat-bus-soft: #e8f4ea;
+
+  --status-open: #2c5b36;
+  --status-open-soft: #e9f5ed;
+  --status-few: #744c1d;
+  --status-few-soft: #fbf1df;
+  --status-waitlist: #333a47;
+  --status-waitlist-soft: #eef0f3;
+  --status-closed: #4f4d48;
+  --status-closed-soft: #f2f1ec;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  html {
+    @apply font-sans;
+  }
+  /* Keeps link targets and focused controls clear of the sticky header. Not scroll-padding on
+     html: the header is inside that zone, so using its search box scrolled the page to the top. */
+  :where(main, main :is([id], a, button, input, select, textarea, [tabindex])) {
+    @apply scroll-mt-28;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading tracking-tight text-balance;
+  }
+}
+
+/* Unlayered on purpose: the native select arrow hugs the edge and ignores padding, so every select
+   gets one chevron with room around it, beating px-* utilities. */
+select:not([multiple]) {
+  appearance: none;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b6863' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+  cursor: pointer;
+}
+select:not([multiple]):disabled {
+  cursor: not-allowed;
+}
+
+/* iOS Safari zooms into any field under 16px on focus. 16px on touch screens stops that
+   without blocking pinch zoom. Unlayered so it beats text-sm and similar utilities. */
+/* iOS Safari only (no other browser supports -webkit-touch-callout): date fields keep a fixed
+   minimum width and overflow narrow columns, centre the date and show nothing when empty. */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"] {
+    appearance: none;
+    min-width: 0;
+    padding-right: 2.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b6863' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='4' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
+  }
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
+  }
+}
+
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@layer components {
+  /* Small uppercase label above headings ("PROFESSIONAL DEVELOPMENT", "OUR PROGRAMS") */
+  .eyebrow {
+    @apply text-xs font-bold tracking-[0.14em] uppercase;
+  }
+  .container-site {
+    @apply mx-auto w-full max-w-(--container-site) px-4 md:px-6;
+  }
+}
+
+/* Khmer script stacks vowels and subscripts above and below the line: no negative tracking,
+   taller lines. Unlayered on purpose so it wins over the text-* utilities. */
+:lang(km) {
+  line-height: 1.8;
+}
+:lang(km) :is(h1, h2, h3, h4, .text-mega, .text-display, .text-title, .text-subtitle, .eyebrow) {
+  letter-spacing: normal;
+  line-height: 1.35;
+}
+:lang(km) .eyebrow {
+  font-size: 0.875rem;
+}
+
+/* Scroll reveal (components/site/ScrollReveal.tsx); timings follow the firm's live site. */
+#main-content {
+  overflow-x: clip;
+}
+
+/*
+ * Hover motion for every button, on the site and in the admin portal. A button is the shared Button,
+ * any pill, or anything with the hover-motion class. The main menu has its own hover effect.
+ * Unlayered, because the utilities on these buttons (transition-colors) would win otherwise. Uses
+ * scale, rotate and translate on their own, so buttons placed with translate stay in place.
+ */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is([data-slot="button"], button.rounded-full, a.rounded-full, .hover-motion):not(
+    :disabled,
+    [data-variant="link"],
+    [data-slot^="navigation-menu"],
+    header nav *
+  ) {
+    transition:
+      color 200ms,
+      background-color 200ms,
+      border-color 200ms,
+      box-shadow 200ms,
+      opacity 200ms,
+      translate 200ms,
+      scale 300ms ease-out;
+
+    > svg {
+      transition:
+        scale 300ms ease-out,
+        rotate 300ms ease-out,
+        translate 300ms ease-out;
+    }
+    &:hover {
+      scale: 1.03;
+    }
+    &:active {
+      scale: 0.98;
+    }
+    &:hover > svg:first-child {
+      scale: 1.15;
+      rotate: -12deg;
+    }
+    /* An arrow after the label moves forward instead of tilting. */
+    &:hover > svg:last-child:not(:first-child) {
+      translate: 3px 0;
+    }
+  }
+}

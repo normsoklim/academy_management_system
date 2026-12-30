@@ -1,0 +1,19 @@
+import type { StoredAdminTrainer } from "./admin-trainers";
+
+// Trainer profiles shared by handlers.ts and the Phase 2 mocks (route: app/dev/mock-trainers).
+export const TRAINER_STORE = "/dev/mock-trainers";
+
+export async function readTrainers(): Promise<StoredAdminTrainer[]> {
+  const response = await fetch(TRAINER_STORE, { cache: "no-store" });
+  if (!response.ok) throw new Error("mock trainer store unavailable");
+  return ((await response.json()) as { trainers: StoredAdminTrainer[] }).trainers;
+}
+
+export async function writeTrainers(trainers: StoredAdminTrainer[]) {
+  const response = await fetch(TRAINER_STORE, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ trainers }),
+  });
+  if (!response.ok) throw new Error("mock trainer store unavailable");
+}
