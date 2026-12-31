@@ -1,3 +1,4 @@
+import type { CourseContent } from "@/features/catalog/content";
 import type { ProfileInput } from "@/features/account/schema";
 import type { CourseCategory, CourseLevel } from "@/features/admin/courses/code";
 import type { CourseRequestInput } from "@/features/admin/courses/schema";
@@ -308,7 +309,7 @@ export const deleteStaffUser = (id: string) =>
 // actions publish, archive and soft delete (D4).
 export type AdminCourseStatus = "draft" | "published" | "archived";
 export type AdminCourseMode = "in_person" | "hybrid" | "online_live";
-export type AdminCourse = {
+export type AdminCourse = CourseContent & {
   id: string;
   code: string;
   title: string;

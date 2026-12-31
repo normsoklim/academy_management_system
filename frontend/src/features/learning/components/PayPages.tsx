@@ -13,6 +13,7 @@ import { Transfer } from "@/features/checkout/components/Transfer";
 import { usePolling } from "@/features/checkout/components/usePolling";
 import { useStartPayment } from "@/features/checkout/components/useStartPayment";
 import { errorStatus } from "@/features/auth/components/FormParts";
+import { AgreementLine } from "@/features/policies/components/AgreementLine";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { PaymentMethod } from "@/lib/api/phase2";
 import { features } from "@/lib/features";
@@ -387,6 +388,7 @@ function Methods({
             {order.payBy ? (
               <Deadline at={order.payBy} message={(time) => tStart("payBy", { time })} />
             ) : null}
+            <AgreementLine kind="pay" className="mt-6 -mb-3 text-lms-muted" />
             <Button
               className={cn(RED, "mt-6 h-12")}
               aria-disabled={busy || locked}

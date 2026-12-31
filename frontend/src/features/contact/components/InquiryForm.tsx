@@ -5,6 +5,7 @@ import { useForm, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { AgreementLine } from "@/features/policies/components/AgreementLine";
 import { ApiError, submitInquiry } from "@/lib/api/client";
 import { inquirySchema, inquiryTopics, type InquiryInput } from "../schema";
 
@@ -184,6 +185,7 @@ export function InquiryForm() {
         />
         {err("message")}
       </div>
+      <AgreementLine kind="contact" />
       <Button type="submit" size="lg" disabled={isSubmitting}>
         {isSubmitting ? t("submitting") : t("submit")}
       </Button>

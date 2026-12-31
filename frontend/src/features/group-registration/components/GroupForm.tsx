@@ -10,6 +10,7 @@ import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { QuoteBreakdown } from "@/features/checkout/components/QuoteBreakdown";
 import { useQuote } from "@/features/checkout/useQuote";
+import { AgreementLine } from "@/features/policies/components/AgreementLine";
 import { ApiError, getProfile, type StudentProfile } from "@/lib/api/client";
 import { formatCents } from "@/lib/api/phase2";
 import { useSession } from "@/lib/auth/session";
@@ -395,6 +396,7 @@ function Form({
           ))}
         </section>
 
+        <AgreementLine kind="enroll" className="mt-6 -mb-3 text-center" />
         <Button
           type="submit"
           size="lg"

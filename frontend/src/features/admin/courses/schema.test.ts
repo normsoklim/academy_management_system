@@ -27,6 +27,10 @@ const validForm = {
   capacity: 20,
   trainerId: "",
   venue: "Ann & Associates Academy",
+  objectives: [],
+  skills: "",
+  outline: [],
+  agenda: [],
 } as const;
 
 const firstIssue = (result: ReturnType<typeof courseFormSchema.safeParse>) => {
@@ -115,11 +119,28 @@ const validRequest = {
   endsAt: "2027-01-23T16:00:00+07:00",
   deadline: "2027-01-20T17:00:00+07:00",
   trainerId: null,
+  skills: [],
 };
 
 describe("courseRequestSchema", () => {
   it("accepts the API payload with ISO timestamps", () => {
     expect(courseRequestSchema.safeParse(validRequest).success).toBe(true);
+  });
+
+  it("treats a list that was not sent as an error, never as empty", () => {
+    const body: Record<string, unknown> = { ...validRequest };
+    for (const key of ["objectives", "skills", "outline", "agenda"]) delete body[key];
+    const result = courseRequestSchema.safeParse(body);
+    expect(
+      result.error?.issues.map((issue) => `${String(issue.path[0])}:${issue.message}`),
+    ).toEqual(
+      expect.arrayContaining([
+        "objectives:contentRequired",
+        "skills:contentRequired",
+        "outline:contentRequired",
+        "agenda:contentRequired",
+      ]),
+    );
   });
 
   it("requires part to match the level", () => {

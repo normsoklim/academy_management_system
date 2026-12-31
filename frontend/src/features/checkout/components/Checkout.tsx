@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { AgreementLine } from "@/features/policies/components/AgreementLine";
 import { Link } from "@/i18n/navigation";
 import { formatCents, type PaymentMethod } from "@/lib/api/phase2";
 import { useSession } from "@/lib/auth/session";
@@ -187,6 +188,7 @@ function Start({
         </fieldset>
       ) : null}
       {failure ? <Failure>{t(`failure.${failure}`)}</Failure> : null}
+      <AgreementLine kind="pay" className="mt-6 -mb-3" />
       <Button size="lg" className="mt-6" aria-disabled={busy} onClick={() => void start(method)}>
         {method === "bank_transfer"
           ? t(busy ? "bank_transfer.starting" : "bank_transfer.pay")

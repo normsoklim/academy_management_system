@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertTriangleIcon,
   ArchiveIcon,
@@ -42,9 +41,12 @@ import {
   type AdminCourseInput,
   type SessionUser,
 } from "@/lib/api/client";
+import { noContent } from "@/features/catalog/content";
 import { useSession } from "@/lib/auth/session";
 
 import { COURSE_CATEGORIES, COURSE_LEVELS, PRELIMINARY_PARTS } from "./code";
+import { courseResolver, emptyParts, toContentRequest, toContentValues } from "./content";
+import { CourseContentFields } from "./CourseContentFields";
 import { AdminPageHeader } from "@/features/admin/components/AdminPage";
 import { ControlField, StatusBadge, controlClass } from "./CourseParts";
 import {
@@ -60,7 +62,6 @@ import {
   COURSE_LANGUAGES,
   COURSE_MODES,
   courseFieldErrorKeys,
-  courseFormSchema,
   isoToLocalInput,
   localInputToIso,
   startYearOf,
@@ -98,6 +99,7 @@ const blankForm: CourseFormInput = {
   deadline: "",
   trainerId: "",
   venue: "",
+  ...toContentValues(noContent),
 };
 
 // An empty input must equal the blank form, or an untouched form counts as changed.
@@ -123,10 +125,12 @@ const toFormValues = (course: AdminCourse): CourseFormInput => ({
   deadline: isoToLocalInput(course.deadline),
   trainerId: course.trainerId ?? "",
   venue: course.venue,
+  ...toContentValues(course),
 });
 
 const toRequest = (values: CourseFormInput): AdminCourseInput => ({
   ...values,
+  ...toContentRequest(values),
   part: values.level === "preliminary" ? Number(values.part) : null,
   trainerId: values.trainerId || null,
   startsAt: localInputToIso(values.startsAt),
@@ -336,11 +340,14 @@ function CourseForm({
     register,
     handleSubmit,
     setError,
+    setFocus,
+    getValues,
+    trigger,
     reset,
     control,
     formState: { errors, isSubmitting, isSubmitted, isDirty },
   } = useForm<CourseFormInput>({
-    resolver: zodResolver(courseFormSchema),
+    resolver: courseResolver,
     mode: "onTouched",
     defaultValues: course ? toFormValues(course) : blankForm,
   });
@@ -516,7 +523,11 @@ function CourseForm({
             error={fieldError("mode")}
           >
             {(describedBy) => (
-              <select {...select("mode", describedBy)}>
+              <select
+                {...select("mode", describedBy)}
+                // Errors of the part that is now hidden must not stay behind.
+                {...register("mode", { onChange: () => isSubmitted && void trigger() })}
+              >
                 {COURSE_MODES.map((mode) => (
                   <option key={mode} value={mode}>
                     {tCourses(`modes.${mode}`)}
@@ -696,22 +707,34 @@ function CourseForm({
             {tForm("certificate")}
           </label>
         </FormSection>
-
-        {!readOnly && (
-          <div className="flex flex-wrap justify-end gap-3">
-            <Button asChild variant="cancel">
-              <NextLink href="/admin/courses">{tForm("cancel")}</NextLink>
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting
-                ? tForm("submitting")
-                : course
-                  ? tForm("submitUpdate")
-                  : tForm("submitCreate")}
-            </Button>
-          </div>
-        )}
       </fieldset>
+
+      <FormSection title={tForm("sections.content")}>
+        <CourseContentFields
+          control={control}
+          register={register}
+          errors={errors}
+          setFocus={setFocus}
+          getValues={getValues}
+          readOnly={readOnly}
+          live={course?.status === "published"}
+        />
+      </FormSection>
+
+      {!readOnly && (
+        <div className="flex flex-wrap justify-end gap-3">
+          <Button asChild variant="cancel">
+            <NextLink href="/admin/courses">{tForm("cancel")}</NextLink>
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting
+              ? tForm("submitting")
+              : course
+                ? tForm("submitUpdate")
+                : tForm("submitCreate")}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }
@@ -906,6 +929,8 @@ function ConfirmActionDialog({
   returnFocusRef: RefObject<HTMLButtonElement | null>;
 }) {
   const tActions = useTranslations("Admin.courses.actions");
+  const tContent = useTranslations("Admin.courses.form.content");
+  const missing = emptyParts(course);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [working, setWorking] = useState(false);
 
@@ -955,6 +980,13 @@ function ConfirmActionDialog({
               </DialogTitle>
               <DialogDescription>{tActions(`confirm.${action}.text`)}</DialogDescription>
             </DialogHeader>
+            {action === "publish" && missing.length > 0 && (
+              <p className="rounded-md bg-admin-soft px-3.5 py-3 text-sm">
+                {tActions("publishEmpty", {
+                  parts: missing.map((part) => tContent(part)).join(", "),
+                })}
+              </p>
+            )}
             {failure && <FailureAlert failure={failure} />}
             <DialogFooter className="mt-2">
               <Button

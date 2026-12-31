@@ -39,6 +39,14 @@ export const courseFieldErrorKeys = [
   "trainerInvalid",
   "venueRequired",
   "venueTooLong",
+  "contentRequired",
+  "contentTitleRequired",
+  "contentTitleTooLong",
+  "contentTextRequired",
+  "contentTextTooLong",
+  "agendaTimeInvalid",
+  "linesTooLong",
+  "tooManyItems",
   "invalid",
 ] as const;
 
@@ -47,6 +55,47 @@ const isoDateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?(?:Z
 
 export const isLocalDateTime = (value: string) => localDateTimePattern.test(value);
 export const isIsoDateTime = (value: string) => isoDateTimePattern.test(value);
+
+// The text of the course page (D62). Every list may be empty.
+export const CONTENT_LIMITS = { objectives: 8, skills: 12, outline: 20, topics: 12, agenda: 20 };
+const contentTitle = z
+  .string()
+  .trim()
+  .min(1, "contentTitleRequired")
+  .max(120, "contentTitleTooLong");
+const contentText = z.string().trim().min(1, "contentTextRequired").max(500, "contentTextTooLong");
+const contentLine = z.string().trim().min(1, "invalid").max(120, "linesTooLong");
+/** A list that was not sent is an error, never an empty list: that would wipe saved text. */
+const listMissing = { error: "contentRequired" };
+const contentFields = {
+  objectives: z
+    .array(z.object({ title: contentTitle, text: contentText }), listMissing)
+    .max(CONTENT_LIMITS.objectives, "tooManyItems"),
+  agenda: z
+    .array(
+      z.object({
+        time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "agendaTimeInvalid"),
+        title: contentTitle,
+        text: contentText,
+      }),
+      listMissing,
+    )
+    .max(CONTENT_LIMITS.agenda, "tooManyItems"),
+};
+
+/** "One per line" text of the form <-> the list the API takes. */
+export const linesOf = (text: string) =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+const linesField = (max: number) =>
+  z.string().superRefine((text, ctx) => {
+    const lines = linesOf(text);
+    if (lines.length > max) ctx.addIssue({ code: "custom", message: "tooManyItems" });
+    else if (lines.some((line) => line.length > 120))
+      ctx.addIssue({ code: "custom", message: "linesTooLong" });
+  });
 
 const sharedFields = {
   title: z.string().trim().min(1, "titleRequired").max(150, "titleTooLong"),
@@ -75,6 +124,19 @@ const sharedFields = {
 export const courseFormSchema = z
   .object({
     ...sharedFields,
+    ...contentFields,
+    /** One per line. */
+    skills: linesField(CONTENT_LIMITS.skills),
+    outline: z
+      .array(
+        z.object({
+          title: contentTitle,
+          text: contentText,
+          /** One per line. */
+          topics: linesField(CONTENT_LIMITS.topics),
+        }),
+      )
+      .max(CONTENT_LIMITS.outline, "tooManyItems"),
     part: z.string(),
     trainerId: z.string(),
     startsAt: z
@@ -128,6 +190,18 @@ export type CourseFormInput = z.infer<typeof courseFormSchema>;
 export const courseRequestSchema = z
   .object({
     ...sharedFields,
+    ...contentFields,
+    skills: z.array(contentLine, listMissing).max(CONTENT_LIMITS.skills, "tooManyItems"),
+    outline: z
+      .array(
+        z.object({
+          title: contentTitle,
+          text: contentText,
+          topics: z.array(contentLine).max(CONTENT_LIMITS.topics, "tooManyItems"),
+        }),
+        listMissing,
+      )
+      .max(CONTENT_LIMITS.outline, "tooManyItems"),
     part: z
       .number({ error: "partInvalid" })
       .int("partInvalid")

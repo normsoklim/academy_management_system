@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Field } from "@/features/auth/components/FormParts";
+import { AgreementLine } from "@/features/policies/components/AgreementLine";
 import { ApiError } from "@/lib/api/client";
 import { formatCents } from "@/lib/api/phase2";
 
@@ -193,6 +194,7 @@ export function Transfer({
         </div>
         <p className="text-sm font-semibold">{t("transfer.screenshot")}</p>
         {problem ? <Failure>{t(`transfer.failure.${problem}`)}</Failure> : null}
+        <AgreementLine kind="pay" />
         <Button size="lg" type="submit" className="self-start" aria-disabled={isSubmitting}>
           {t(isSubmitting ? "transfer.submitting" : "transfer.submit")}
         </Button>

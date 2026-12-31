@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { Breadcrumbs } from "@/components/site/Breadcrumbs";
-import { TrainerPhoto } from "@/features/trainers/components/TrainerPhoto";
+import { TrainerAvatar } from "@/features/trainers/components/TrainerAvatar";
 import { TrainerProfile } from "@/features/trainers/components/TrainerProfile";
 import { getTrainer, type Trainer, trainers } from "@/features/trainers/data";
 import { pageMetadata } from "@/lib/seo";
@@ -39,9 +39,13 @@ function TrainerView({ trainer }: { trainer: Trainer }) {
           <Breadcrumbs
             items={[{ label: t("crumb"), href: "/trainers" }, { label: trainer.name }]}
           />
-          <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
-            <TrainerPhoto name={trainer.name} className="max-w-sm" />
-            <div>
+          <div className="mt-10 flex flex-col items-start gap-6 sm:flex-row sm:gap-10">
+            <TrainerAvatar
+              name={trainer.name}
+              category={trainer.category}
+              className="size-28 text-4xl lg:size-40 lg:text-5xl"
+            />
+            <div className="min-w-0">
               <p className="eyebrow text-brand-deep">{trainer.category}</p>
               <h1 className="mt-4 text-title">{trainer.name}</h1>
               <p className="mt-3 text-xl font-semibold text-brand-deep">{trainer.headline}</p>

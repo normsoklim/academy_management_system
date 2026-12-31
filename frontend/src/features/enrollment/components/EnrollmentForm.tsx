@@ -9,6 +9,7 @@ import { useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { useQuote } from "@/features/checkout/useQuote";
+import { AgreementLine } from "@/features/policies/components/AgreementLine";
 import { groupHref } from "@/features/group-registration/api";
 import { Link } from "@/i18n/navigation";
 import {
@@ -505,6 +506,7 @@ function EnrollForm({
           )}
         </div>
 
+        <AgreementLine kind="enroll" className="mt-6 -mb-3 text-center" />
         <Button
           type="submit"
           size="lg"

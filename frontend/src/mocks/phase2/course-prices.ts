@@ -19,6 +19,7 @@ import {
   sessionExpired,
   unauthorized,
 } from "../session";
+import type { StoredAdminCourse } from "../admin-courses";
 import { loadBatches } from "./batches-store";
 import { settleDueOrders } from "./checkout";
 import { isMember } from "./memberships";
@@ -145,8 +146,19 @@ async function videoPrice(
 const member = async (cookies: Record<string, string>) =>
   (await hasActiveSession(cookies)) && (await isMember(sessionEmail(cookies)));
 
-/** Adds the live batch fields. Unpublished and unknown courses keep what the page was built with. */
-async function withSeats(prices: CoursePrice[], batches: boolean) {
+/** Named one by one, so no other staff field can slip into a public answer. */
+const publicText = ({ objectives, skills, outline, agenda }: StoredAdminCourse) => ({
+  objectives,
+  skills,
+  outline,
+  agenda,
+});
+
+/**
+ * Adds the live batch fields; `page` is one course's own page, which also gets the batches and, while
+ * published, the text. Unpublished and unknown courses keep what the page was built with.
+ */
+async function withSeats(prices: CoursePrice[], page: boolean) {
   if (!features.trainerPortal) return prices;
   const ctx = await loadBatches();
   return prices.map((price) => {
@@ -155,12 +167,13 @@ async function withSeats(prices: CoursePrice[], batches: boolean) {
     return {
       ...price,
       ...publicSeatFields(ctx, course),
-      ...(batches ? { batches: publicBatches(ctx, course) } : {}),
+      ...(page ? { batches: publicBatches(ctx, course) } : {}),
+      ...(page && course.status === "published" ? publicText(course) : {}),
     };
   });
 }
 
-// Only the price and seat fields of `CourseItem`: the pages still read the rest from features/catalog (T3.8).
+// Only the price, seat and text fields of the course: the pages still read the rest from features/catalog (T3.8).
 export const coursePricesHandlers: RequestHandler[] = [
   http.post("/api/v1/pricing/quote", async ({ request, cookies }) => {
     if (sessionExpired(cookies)) return unauthorized();

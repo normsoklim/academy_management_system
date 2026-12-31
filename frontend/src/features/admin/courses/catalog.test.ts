@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { noContent } from "@/features/catalog/content";
 import type { AdminCourse } from "@/lib/api/client";
 
 import { batchRequest, nextStartDate, toCatalog } from "./catalog";
@@ -29,6 +30,7 @@ const run = (over: Partial<AdminCourse>): AdminCourse => ({
   status: "published",
   createdAt: "2026-12-01T00:00:00Z",
   updatedAt: "2026-12-01T00:00:00Z",
+  ...noContent,
   ...over,
 });
 
@@ -75,6 +77,17 @@ describe("new batch", () => {
     expect(body).not.toHaveProperty("id");
     expect(body).not.toHaveProperty("code");
     expect(body).not.toHaveProperty("status");
+  });
+
+  it("copies the course page text", () => {
+    const text = {
+      objectives: [{ title: "Point", text: "Detail." }],
+      skills: ["Prompting"],
+      outline: [{ title: "Module", text: "About it.", topics: ["Topic"] }],
+      agenda: [{ time: "09:00", title: "Welcome", text: "Start." }],
+    };
+    const form = { course: "", startDate: "2027-02-20", capacity: 24, trainerId: "" };
+    expect(batchRequest(run(text), form)).toMatchObject(text);
   });
 
   it("suggests the same weekday four weeks on, never in the past", () => {

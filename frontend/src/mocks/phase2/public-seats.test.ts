@@ -5,6 +5,7 @@ import type { StudentEnrollment } from "@/lib/api/client";
 import type { CourseUpdate } from "@/lib/api/phase2";
 import { features } from "@/lib/features";
 
+import { readCourses, writeCourses } from "../courses-store";
 import { handlers } from "../handlers";
 import { readRegistrations, writeRegistrations } from "../registrations-store";
 import { callApi, stubStores } from "./test-api";
@@ -95,5 +96,27 @@ describe("public batch display", () => {
       all.map((r) => (r.email === webinar ? { ...r, status: "pending" as const } : r)),
     );
     expect(await link()).toMatchObject({ meetingUrl: null, sessions: [] });
+  });
+
+  it("sends the saved text of a published course on its own page only", async () => {
+    const code = "BUS2701-101";
+    const change = async (edit: object) =>
+      writeCourses((await readCourses()).map((c) => (c.code === code ? { ...c, ...edit } : c)));
+    const page = async () => (await detail(code)).course;
+
+    expect((await page()).outline?.length).toBeGreaterThan(0);
+    await change({ skills: ["Saved by staff"], objectives: [] });
+    expect(await page()).toMatchObject({ skills: ["Saved by staff"], objectives: [] });
+    expect(await page()).not.toHaveProperty("summary");
+
+    const list = await callApi<{ courses: CourseUpdate[] }>(null, "GET", "/courses");
+    for (const key of ["objectives", "skills", "outline", "agenda"])
+      expect(list.body.courses.filter((c) => key in c)).toEqual([]);
+
+    for (const status of ["draft", "archived"]) {
+      await change({ status });
+      for (const key of ["objectives", "skills", "outline", "agenda"])
+        expect(await page()).not.toHaveProperty(key);
+    }
   });
 });

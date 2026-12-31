@@ -1,3 +1,4 @@
+import type { CourseContent } from "@/features/catalog/content";
 import type { StaffRole } from "@/lib/auth/permissions";
 
 import { ApiError, apiFetch } from "./client";
@@ -163,7 +164,8 @@ export type CourseBatch = CourseSeats & {
 };
 /** The parts of a course answer the built pages fill in; which ones arrive depends on the API. */
 export type CourseUpdate = { code: string; batches?: CourseBatch[] } & Partial<CoursePrice> &
-  Partial<CourseSeats>;
+  Partial<CourseSeats> &
+  Partial<CourseContent>;
 
 export const formatCents = (cents: number) => money.format(cents / 100);
 

@@ -26,29 +26,28 @@ import { cn } from "@/lib/utils";
 import { loginToEnrollHref } from "../../enrollment/offering";
 import { TrainerAvatar } from "../../trainers/components/TrainerAvatar";
 import { getTrainer, type Trainer } from "../../trainers/data";
+import { type CourseContent, noContent } from "../content";
 import type { Course } from "../data";
 import { batchesOf, calendarLinks, getDetail, otherWebinars, relatedCourses } from "../detail";
-import type { Detail } from "../detail-content";
+import { FOCUS, H2, LINK, SECTION } from "./CourseContentSections";
 import { CoursePrices } from "./CoursePrice";
 import { CATEGORY_STYLE, StatusChip, useCourseText } from "./CourseParts";
 import { CourseCard } from "./CourseViews";
 import { FactStrip } from "./FactStrip";
 import { BatchDates, BatchOptions, Deadline, type BatchText } from "./LiveBatches";
 import { OpenCourses } from "./OpenCourses";
+import {
+  LiveAgenda,
+  LiveFacts,
+  LiveModules,
+  LiveObjectives,
+  LiveSectionNav,
+  LiveSkills,
+} from "./LiveContent";
 import { RegisterActions, RegisterBar, RegisterPrice } from "./RegisterActions";
-import { SectionNav } from "./SectionNav";
 
-const FOCUS =
-  "outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2";
-const LINK = cn(
-  "rounded-sm font-semibold underline underline-offset-4 hover:text-brand-deep",
-  FOCUS,
-);
-/** Clears the header and the section links. */
-const SECTION = "scroll-mt-36 pt-12";
 /** Below lg the register bar covers the bottom of the screen: a focused control scrolls above it. */
 const CLEAR_BAR = "max-lg:[&_:is(a,button,summary)]:scroll-mb-28";
-const H2 = "text-2xl font-bold";
 const stripLive = (title: string) => title.replace(/^Live webinar: /, "");
 
 function useBatchText() {
@@ -70,14 +69,15 @@ export function CourseDetailView({ course }: { course: Course }) {
   const t = useTranslations("CourseDetail");
   const webinar = course.mode === "online_live";
   const trainer = course.trainerId ? getTrainer(course.trainerId) : undefined;
-  const { objectives, skills, outline, agenda } = getDetail(course.code);
+  const { objectives, skills, outline, agenda } = { ...noContent, ...getDetail(course.code) };
   const batches = batchesOf(course);
   const batchText = useBatchText();
   const texts = Object.fromEntries(batches.map((b) => [b.code, batchText(b)]));
   const parts = [
     { id: "about", label: t("nav.about") },
-    outline && { id: "modules", label: t("nav.modules") },
-    agenda && { id: "agenda", label: t("nav.agenda") },
+    webinar
+      ? { id: "agenda", label: t("nav.agenda"), list: "agenda" as const, built: agenda.length }
+      : { id: "modules", label: t("nav.modules"), list: "outline" as const, built: outline.length },
     { id: "trainer", label: t(webinar ? "nav.speaker" : "nav.trainer") },
     batches.length > 1 && { id: "dates", label: t("nav.dates") },
     webinar ? { id: "before", label: t("nav.before") } : { id: "faq", label: t("nav.faq") },
@@ -94,11 +94,19 @@ export function CourseDetailView({ course }: { course: Course }) {
         <Hero course={course} trainer={trainer} />
         <RegisterCard course={course} batches={batches} texts={texts} />
         <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-          <Facts course={course} modules={outline?.length} />
-          <SectionNav label={t("nav.label")} items={parts} />
+          <Facts course={course} modules={outline.length} />
+          <LiveSectionNav code={course.code} label={t("nav.label")} items={parts} />
           <About course={course} objectives={objectives} skills={skills} />
-          {outline && <Modules course={course} outline={outline} />}
-          {agenda && <Agenda agenda={agenda} />}
+          {webinar ? (
+            <LiveAgenda code={course.code} agenda={agenda} />
+          ) : (
+            <LiveModules
+              code={course.code}
+              outline={outline}
+              certificate={course.certificate}
+              category={course.category}
+            />
+          )}
           <TrainerSection course={course} trainer={trainer} />
           <BatchDates course={course} batches={batches} texts={texts} />
           {webinar ? <BeforeWebinar course={course} /> : <Faq course={course} />}
@@ -239,48 +247,38 @@ function CardLine({
   );
 }
 
-function Facts({ course, modules }: { course: Course; modules?: number }) {
-  const t = useTranslations("CourseDetail");
+function Facts({ course, modules }: { course: Course; modules: number }) {
   const tc = useTranslations("Catalog");
+  const t = useTranslations("CourseDetail");
   const text = useCourseText();
-  const webinar = course.mode === "online_live";
-  const first =
-    modules && !webinar
-      ? {
-          label: t("nav.modules"),
-          value: t("modules", { count: modules }),
-          note: (
-            <a href="#modules" className={LINK}>
-              {t("seeOutline")}
-            </a>
-          ),
-        }
-      : {
-          label: t("fact.language"),
-          value: tc(`language.${course.language}`),
-          note: t("taughtIn"),
-        };
-  return (
-    <FactStrip
-      className="relative z-10 mt-8 border-border lg:-mt-10"
-      items={[
-        first,
-        {
-          label: tc("group.level"),
-          value: tc(`levelName.${course.level}`),
-          note:
-            course.part && course.part > 1
-              ? t("followsPart", { part: course.part, before: course.part - 1 })
-              : t(`levelNote.${course.level}`),
-        },
-        { label: t("fact.duration"), value: course.durationLabel, note: text.time(course) },
-        {
-          label: tc("group.format"),
-          value: tc(`format.${course.mode}`),
-          note: course.venue,
-        },
-      ]}
-    />
+  const strip = {
+    className: "relative z-10 mt-8 border-border lg:-mt-10",
+    items: [
+      {
+        label: t("fact.language"),
+        value: tc(`language.${course.language}`),
+        note: t("taughtIn"),
+      },
+      {
+        label: tc("group.level"),
+        value: tc(`levelName.${course.level}`),
+        note:
+          course.part && course.part > 1
+            ? t("followsPart", { part: course.part, before: course.part - 1 })
+            : t(`levelNote.${course.level}`),
+      },
+      { label: t("fact.duration"), value: course.durationLabel, note: text.time(course) },
+      {
+        label: tc("group.format"),
+        value: tc(`format.${course.mode}`),
+        note: course.venue,
+      },
+    ],
+  };
+  return course.mode === "online_live" ? (
+    <FactStrip {...strip} />
+  ) : (
+    <LiveFacts code={course.code} modules={modules} {...strip} />
   );
 }
 
@@ -288,7 +286,7 @@ function About({
   course,
   objectives,
   skills,
-}: { course: Course } & Pick<Detail, "objectives" | "skills">) {
+}: { course: Course } & Pick<CourseContent, "objectives" | "skills">) {
   const t = useTranslations("CourseDetail");
   const tc = useTranslations("Catalog");
   const webinar = course.mode === "online_live";
@@ -318,49 +316,8 @@ function About({
   ];
   return (
     <div id="about" className="scroll-mt-36">
-      {objectives && (
-        <section className="pt-10" aria-labelledby="learn-heading">
-          <h2 id="learn-heading" className={H2}>
-            {t("learn")}
-          </h2>
-          <ul className="mt-5 grid gap-x-10 gap-y-6 sm:grid-cols-2">
-            {objectives.map((o) => (
-              <li key={o.title} className="flex gap-3">
-                <CheckIcon
-                  aria-hidden="true"
-                  className="mt-0.5 size-5 shrink-0 text-status-open"
-                  strokeWidth={2.5}
-                />
-                <div>
-                  <h3 className="text-base leading-snug font-bold tracking-normal">{o.title}</h3>
-                  <p className="mt-1 text-[15px] leading-relaxed text-foreground/80">{o.text}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {skills && (
-        <section className={objectives ? "pt-12" : "pt-10"} aria-labelledby="skills-heading">
-          <h2 id="skills-heading" className={H2}>
-            {t(webinar ? "topics" : "skills")}
-          </h2>
-          <ul className="mt-5 flex flex-wrap gap-2">
-            {skills.map((skill) => (
-              <li
-                key={skill}
-                className={cn(
-                  "rounded-lg px-3 py-1.5 text-sm font-semibold",
-                  CATEGORY_STYLE[course.category].soft,
-                  CATEGORY_STYLE[course.category].text,
-                )}
-              >
-                {skill}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <LiveObjectives code={course.code} items={objectives} />
+      <LiveSkills code={course.code} skills={skills} category={course.category} webinar={webinar} />
       <section className="pt-12" aria-labelledby="details-heading">
         <h2 id="details-heading" className={H2}>
           {t("details")}
@@ -378,81 +335,6 @@ function About({
         </ul>
       </section>
     </div>
-  );
-}
-
-function Modules({ course, outline }: { course: Course; outline: NonNullable<Detail["outline"]> }) {
-  const t = useTranslations("CourseDetail");
-  return (
-    <section id="modules" className={SECTION} aria-labelledby="modules-heading">
-      <h2 id="modules-heading" className={H2}>
-        {t("modulesTitle", { count: outline.length })}
-      </h2>
-      <div className="mt-5 rounded-2xl border border-border bg-card px-5 sm:px-7">
-        <Accordion type="multiple" defaultValue={["0"]}>
-          {outline.map((m, i) => (
-            <AccordionItem key={m.title} value={String(i)} className="border-border">
-              <AccordionTrigger className="items-center gap-4 py-5 hover:no-underline **:data-[slot=accordion-trigger-icon]:size-5">
-                <span>
-                  <span className="block text-lg leading-snug font-bold">{m.title}</span>
-                  <span className="mt-1 block text-[13px] font-normal text-muted-foreground">
-                    {t("moduleLine", { number: i + 1, count: m.topics.length })}
-                  </span>
-                </span>
-              </AccordionTrigger>
-              <AccordionContent className="pb-6 text-[15px] leading-relaxed">
-                <p className="max-w-[62ch] text-foreground/80">{m.text}</p>
-                <ul className="mt-1 flex list-disc flex-col gap-1.5 pl-5 marker:text-muted-foreground">
-                  {m.topics.map((topic) => (
-                    <li key={topic}>{topic}</li>
-                  ))}
-                </ul>
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
-        {course.certificate && (
-          <div className="flex items-start gap-4 border-t border-border py-6">
-            <span
-              aria-hidden="true"
-              className={cn(
-                "grid size-12 shrink-0 place-items-center rounded-xl",
-                CATEGORY_STYLE[course.category].soft,
-                CATEGORY_STYLE[course.category].text,
-              )}
-            >
-              <AwardIcon className="size-6" strokeWidth={1.75} />
-            </span>
-            <div>
-              <h3 className="text-lg font-bold tracking-normal">{t("certTitle")}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t("certText")}</p>
-            </div>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function Agenda({ agenda }: { agenda: NonNullable<Detail["agenda"]> }) {
-  const t = useTranslations("CourseDetail");
-  return (
-    <section id="agenda" className={SECTION} aria-labelledby="agenda-heading">
-      <h2 id="agenda-heading" className={H2}>
-        {t("agenda")}
-      </h2>
-      <ol className="mt-5 divide-y divide-border rounded-2xl border border-border bg-card px-5 sm:px-7">
-        {agenda.map((a) => (
-          <li key={a.time} className="flex gap-5 py-5 sm:gap-8">
-            <span className="w-12 shrink-0 leading-snug font-bold tabular-nums">{a.time}</span>
-            <div>
-              <h3 className="text-base leading-snug font-bold tracking-normal">{a.title}</h3>
-              <p className="mt-1 text-[15px] leading-relaxed text-foreground/80">{a.text}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }
 

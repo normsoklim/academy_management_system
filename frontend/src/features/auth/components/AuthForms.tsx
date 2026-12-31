@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm, type FieldErrors, type FieldValues } from "react-hook-form";
 
 import { noteMembership } from "@/features/membership/useMembership";
+import { AgreementLine } from "@/features/policies/components/AgreementLine";
 import { Link } from "@/i18n/navigation";
 import {
   forgotPassword,
@@ -308,6 +309,7 @@ export function RegisterForm() {
           <input type="checkbox" className={CHECKBOX} {...register("linkGuestEnrollments")} />
           {t("register.linkGuest")}
         </label>
+        <AgreementLine kind="account" />
         <SubmitButton
           busy={formState.isSubmitting}
           label={t("register.submit")}

@@ -1,4 +1,6 @@
+import { noContent } from "@/features/catalog/content";
 import { courses, type Course } from "@/features/catalog/data";
+import { getDetail } from "@/features/catalog/detail";
 import type { AdminCourse } from "@/lib/api/client";
 
 import { seedAdminRegistrations } from "./admin-registrations";
@@ -33,6 +35,8 @@ const fromCatalog = (course: Course, index: number): AdminCourse => {
     audience: [...course.audience],
     certificate: course.certificate,
     summary: course.summary,
+    ...noContent,
+    ...getDetail(course.code),
     status: "published",
     createdAt,
     updatedAt: createdAt,
@@ -61,6 +65,7 @@ const extraCourses: AdminCourse[] = [
     audience: ["sme", "startup"],
     certificate: true,
     summary: "Understand receipts, withholding and annual filings when you work for yourself.",
+    ...noContent,
     status: "draft",
     createdAt: "2026-12-15T10:00:00+07:00",
     updatedAt: "2026-12-15T10:00:00+07:00",
@@ -86,6 +91,7 @@ const extraCourses: AdminCourse[] = [
     audience: ["sme"],
     certificate: true,
     summary: "Practical listening, feedback and meeting habits for teams.",
+    ...noContent,
     status: "archived",
     createdAt: "2026-11-01T09:00:00+07:00",
     updatedAt: "2026-12-08T09:00:00+07:00",

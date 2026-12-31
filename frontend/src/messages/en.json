@@ -1771,7 +1771,8 @@
           "details": "Course details",
           "schedule": "Schedule and seats",
           "delivery": "Delivery",
-          "audience": "Audience and language"
+          "audience": "Audience and language",
+          "content": "Course page text"
         },
         "title": "Title",
         "titlePlaceholder": "e.g. Tax Compliance Fundamentals for SMEs",
@@ -1838,7 +1839,49 @@
           "notFound": "This course no longer exists. It may have been deleted.",
           "genericTitle": "Something went wrong",
           "genericText": "Your changes were not saved. Try again in a moment.",
-          "inUse": "People are still registered in this batch. Cancel the batch first, then delete it."
+          "inUse": "People are still registered in this batch. Cancel the batch first, then delete it.",
+          "contentTitleRequired": "Enter a title, or remove this item.",
+          "contentTitleTooLong": "Keep the title under 120 characters.",
+          "contentTextRequired": "Enter a description, or remove this item.",
+          "contentTextTooLong": "Keep the description under 500 characters.",
+          "agendaTimeInvalid": "Enter a start time.",
+          "linesTooLong": "Keep each line under 120 characters.",
+          "tooManyItems": "There are too many items. Remove some.",
+          "contentRequired": "This part is missing. Reload the page and try again."
+        },
+        "content": {
+          "note": "Shown on the course page. Leave a part empty to hide it.",
+          "objectives": "What people will learn",
+          "objective": "Point {number}",
+          "addObjective": "Add a point",
+          "skills": "Skills they will gain",
+          "skillsWebinar": "Topics",
+          "skillsHint": "One per line, 12 at most. Short names, for example \"Contract review\".",
+          "outline": "Modules",
+          "module": "Module {number}",
+          "addModule": "Add a module",
+          "agenda": "Agenda",
+          "agendaItem": "Agenda item {number}",
+          "addAgenda": "Add an agenda item",
+          "itemTitle": "Title",
+          "itemText": "Description",
+          "time": "Time",
+          "topics": "Topics",
+          "topicsHint": "One per line, 12 at most.",
+          "moveUp": "Move {item} up",
+          "moveDown": "Move {item} down",
+          "remove": "Remove {item}",
+          "moved": "{item} moved.",
+          "removed": "{item} removed.",
+          "preview": "Preview",
+          "previewTitle": "Preview of the course page",
+          "previewText": "This is how the text will look. It includes changes you have not saved yet.",
+          "previewEmpty": "There is no course page text yet.",
+          "previewClose": "Close preview",
+          "liveWarning": "This course is published. Saved changes show on the website straight away.",
+          "batchNote": "Changes here apply to this batch only.",
+          "switchToWebinar": "Webinars show an agenda. If you save this as a webinar, its modules are removed.",
+          "switchToCourse": "Only webinars show an agenda. If you save this delivery mode, the agenda is removed."
         }
       },
       "actions": {
@@ -1867,7 +1910,8 @@
             "text": "The course is removed from the admin list and the website. Its code stays reserved and is never reused.",
             "action": "Delete course"
           }
-        }
+        },
+        "publishEmpty": "These parts of the course page are still empty and will be hidden: {parts}."
       },
       "filters": {
         "all": "All",
@@ -5906,5 +5950,12 @@
         }
       ]
     }
+  },
+  "Agreement": {
+    "account": "By creating an account, you agree to the <terms>Terms</terms> and the <privacy>Privacy Policy</privacy>.",
+    "enroll": "By registering, you agree to the <terms>Terms</terms>, the <privacy>Privacy Policy</privacy> and the <refunds>Refund Policy</refunds>.",
+    "pay": "By paying, you agree to the <terms>Terms</terms> and the <refunds>Refund Policy</refunds>.",
+    "contact": "We handle your details as described in the <privacy>Privacy Policy</privacy>.",
+    "newTab": "(opens in a new tab)"
   }
 }
