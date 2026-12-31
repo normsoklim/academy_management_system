@@ -19,6 +19,8 @@ import { useSession } from "@/lib/auth/session";
 import { features } from "@/lib/features";
 import { cn } from "@/lib/utils";
 
+import { AvatarPhoto } from "./AvatarPhoto";
+
 export const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -26,7 +28,17 @@ export const initials = (name: string) =>
     .map((w) => w[0]?.toUpperCase())
     .join("");
 
-function Avatar({ name, small, member }: { name: string; small?: boolean; member?: boolean }) {
+function Avatar({
+  name,
+  photoUrl,
+  small,
+  member,
+}: {
+  name: string;
+  photoUrl?: string | null;
+  small?: boolean;
+  member?: boolean;
+}) {
   return (
     <span
       aria-hidden="true"
@@ -37,6 +49,7 @@ function Avatar({ name, small, member }: { name: string; small?: boolean; member
       )}
     >
       {initials(name)}
+      <AvatarPhoto url={photoUrl} />
       {member ? (
         <span className="absolute -right-1.5 -bottom-1 grid size-4 place-items-center rounded-full bg-white ring-1 ring-gold">
           <StarIcon className="size-2.5 fill-gold text-gold" />
@@ -93,7 +106,7 @@ export function AccountMenu() {
           member ? MEMBER_LOOK : "border-border hover:bg-foreground/5",
         )}
       >
-        <Avatar name={user.name} member={member} />
+        <Avatar name={user.name} photoUrl={user.photoUrl} member={member} />
         <span className="flex flex-col text-left leading-tight">
           <span className="max-w-40 truncate text-sm font-bold">{user.name}</span>
           <span
@@ -152,7 +165,7 @@ export function MobileAccount() {
         <Button asChild size="lg" variant="secondary" className={member ? MEMBER_LOOK : undefined}>
           {user.role === "student" ? (
             <Link href="/account">
-              <Avatar name={user.name} small member={member} />
+              <Avatar name={user.name} photoUrl={user.photoUrl} small member={member} />
               {t(member ? "member" : "myAccount")} · {user.name}
             </Link>
           ) : (

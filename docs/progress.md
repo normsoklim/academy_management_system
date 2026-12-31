@@ -2,6 +2,17 @@
 
 Newest entry first. Use the handoff template in `AGENT.md`.
 
+## 2026-12-31 | Profile picture of a student | done on mocks
+
+- Branch: main.
+- Done, asked for by the user: a student uploads, changes and removes a picture on `/account`. It is saved at once, apart from the form, and shows on the page and in the site header. The rules are those of the trainer photo: JPEG, PNG or WebP, up to 2 MB. Without a picture, or when it cannot load, the initials show. The "Enrolled as a guest before?" card is gone from the profile page (user): the tab "Link past enrollments" leads to the same page.
+- Not done: no cropping; the middle of the picture is shown. Staff do not see it, and staff accounts have no picture.
+- Next step: as in the entry below (compare the backend code with the contract).
+- Files touched: frontend/src/features/account/components/{ProfilePhoto,ProfileForm}.tsx, components/site/{AvatarPhoto,AccountMenu}.tsx, lib/{api/client.ts,auth/session.tsx}, mocks/handlers.ts, messages, tests, docs/{api-contract,sitemap}.md.
+- Checks: lint ✓, typecheck ✓, unit tests ✓ (947), all 123 browser tests ✓ (the new one was corrected and then run three times on its own), builds with every flag on and off ✓, the page looked at in 375 and 1280 px (no sideways scroll at 768). Advisor review: nothing blocking, its findings are fixed.
+- Blockers / questions: the new Khmer texts need a native check.
+- Requests for backend: `POST /uploads/profile-photo`, `PUT /me/photo`, and `photoUrl` in `GET /auth/me`. Read the notes in the contract about location data in photos and deleting old files.
+
 ## 2026-12-31 | P4.1 KPI dashboard (D63) | done on mocks
 
 - Branch: main.

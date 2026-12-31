@@ -107,10 +107,26 @@ import {
   unauthorized,
   wantsStaffList,
 } from "./session";
+import { mockStore } from "./phase2/store";
 import { changeStore } from "./shared-read";
 import { publicStaffUser } from "./staff";
 
 const ok = (status = 200) => HttpResponse.json(null, { status });
+
+const UPLOAD_STORE = "/dev/mock-uploads";
+
+/** Presigned-upload stand-in: same rules as the photo picker (JPEG, PNG or WebP up to 2 MB). */
+async function presignPhoto(request: Request) {
+  const body = (await request.json().catch(() => null)) as {
+    contentType?: string;
+    size?: number;
+  } | null;
+  if (photoProblem({ type: body?.contentType ?? "", size: body?.size ?? Infinity })) {
+    return HttpResponse.json({ code: "photo_invalid" }, { status: 400 });
+  }
+  const url = `${UPLOAD_STORE}/${crypto.randomUUID()}`;
+  return HttpResponse.json({ uploadUrl: url, photoUrl: url });
+}
 
 /*
  * Session (T4.4). The real API sets httpOnly cookies; MSW can only mock cookies that JavaScript
@@ -140,6 +156,9 @@ const mockProfile = (email: string) => ({
 });
 const profileEdits = new Map<string, ReturnType<typeof mockProfile>>();
 const currentProfile = (email: string) => profileEdits.get(email) ?? mockProfile(email);
+
+// The picture of each student account, by email.
+const profilePhotos = mockStore<Record<string, string>>("profile-photos", {});
 
 // Fake enrollments covering confirmed, pending and cancelled states (T4.7 GET /api/v1/me/enrollments).
 const mockEnrollments: StudentEnrollment[] = [
@@ -295,7 +314,10 @@ const authHandlers = [
     const email = sessionEmail(cookies);
     const user = await mockUser(email);
     return HttpResponse.json({
-      user,
+      user:
+        user.role === "student"
+          ? { ...user, photoUrl: (await profilePhotos.read())[email] ?? null }
+          : user,
       ...(user.role === "student" && { profile: currentProfile(email) }),
     });
   }),
@@ -332,6 +354,26 @@ const authHandlers = [
     };
     profileEdits.set(email, updated);
     return HttpResponse.json({ profile: updated });
+  }),
+  http.post(
+    "/api/v1/uploads/profile-photo",
+    async ({ request, cookies }) => (await studentOnly(cookies)) ?? presignPhoto(request),
+  ),
+  http.put("/api/v1/me/photo", async ({ request, cookies }) => {
+    const denied = await studentOnly(cookies);
+    if (denied) return denied;
+    const body = (await request.json().catch(() => null)) as { photoUrl?: unknown } | null;
+    const photoUrl = body?.photoUrl;
+    // shortcut: any uploaded file passes; the API only takes one this student uploaded as a picture.
+    const uploaded = typeof photoUrl === "string" && photoUrl.startsWith(`${UPLOAD_STORE}/`);
+    if (photoUrl !== null && !uploaded)
+      return HttpResponse.json({ code: "photo_invalid" }, { status: 400 });
+    const photos = await profilePhotos.read();
+    const email = sessionEmail(cookies);
+    if (photoUrl === null) delete photos[email];
+    else photos[email] = photoUrl as string;
+    await profilePhotos.write(photos);
+    return HttpResponse.json({ photoUrl });
   }),
   http.get("/api/v1/me/enrollments", async ({ cookies }) => {
     const denied = await studentOnly(cookies);
@@ -719,7 +761,6 @@ const adminCoursesHandlers = [
  * assigned to a course cannot be deleted (409 trainer_in_use). Photo uploads get a presigned-
  * style URL on the dev-only /dev/mock-uploads route instead of R2/S3.
  */
-const UPLOAD_STORE = "/dev/mock-uploads";
 const trainerNotFound = () => HttpResponse.json({ code: "trainer_not_found" }, { status: 404 });
 
 function publicTrainer(trainer: StoredAdminTrainer): AdminTrainer {
@@ -829,20 +870,11 @@ const adminTrainersHandlers = [
     if (features.trainerPortal) await cancelInvitation(trainer.id);
     return ok();
   }),
-  // Presigned-upload stand-in: same rules as the photo picker (JPEG, PNG or WebP up to 2 MB).
   http.post("/api/v1/uploads/trainer-photo", async ({ request, cookies }) => {
     const role = await staffRole(cookies);
     if (role === "signed_out") return unauthorized();
     if (!can(role, "academy.manage")) return forbidden();
-    const body = (await request.json().catch(() => null)) as {
-      contentType?: string;
-      size?: number;
-    } | null;
-    if (photoProblem({ type: body?.contentType ?? "", size: body?.size ?? Infinity })) {
-      return HttpResponse.json({ code: "photo_invalid" }, { status: 400 });
-    }
-    const url = `${UPLOAD_STORE}/${crypto.randomUUID()}`;
-    return HttpResponse.json({ uploadUrl: url, photoUrl: url });
+    return presignPhoto(request);
   }),
 ];
 

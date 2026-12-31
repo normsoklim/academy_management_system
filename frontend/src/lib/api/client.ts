@@ -173,6 +173,8 @@ export type SessionUser = {
   name: string;
   email: string;
   role: Role;
+  /** Students only; null without a picture. */
+  photoUrl?: string | null;
 };
 export const getMe = () => apiFetch<{ user: SessionUser }>("/auth/me");
 export const logout = () => post("/auth/logout", {});
@@ -462,20 +464,29 @@ export type {
 } from "@/features/admin/dashboard/compute";
 export const getAdminDashboard = () => apiFetch<AdminDashboard>("/dashboard");
 
-/** Asks for a presigned upload URL, then PUTs the file there; returns the photo's public URL. */
-export async function uploadTrainerPhoto(file: File) {
-  const { uploadUrl, photoUrl } = await post<{ uploadUrl: string; photoUrl: string }>(
-    "/uploads/trainer-photo",
-    { contentType: file.type, size: file.size },
-  );
+/** Asks for a presigned upload URL, then PUTs the file there; returns the photo's URL. */
+async function uploadPhoto(path: string, file: File) {
+  const { uploadUrl, photoUrl } = await post<{ uploadUrl: string; photoUrl: string }>(path, {
+    contentType: file.type,
+    size: file.size,
+  });
   const res = await fetch(uploadUrl, {
     method: "PUT",
     headers: { "Content-Type": file.type },
     body: file,
   });
-  if (!res.ok) throw new ApiError(res.status, null);
+  // Not its own status: a 401 from the storage does not mean the session ended.
+  if (!res.ok) throw new ApiError(0, null);
   return photoUrl;
 }
+export const uploadTrainerPhoto = (file: File) => uploadPhoto("/uploads/trainer-photo", file);
+export const uploadProfilePhoto = (file: File) => uploadPhoto("/uploads/profile-photo", file);
+/** Null removes the picture. */
+export const saveProfilePhoto = (photoUrl: string | null) =>
+  apiFetch<{ photoUrl: string | null }>("/me/photo", {
+    method: "PUT",
+    body: JSON.stringify({ photoUrl }),
+  });
 
 export type LinkRequestResult = { sentTo: string; expiresInSeconds: number };
 export const requestEnrollmentLink = () =>

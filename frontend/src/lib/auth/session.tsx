@@ -21,7 +21,14 @@ type Session =
   | { status: "signed-out"; user: null }
   | { status: "error"; user: null }; // the API failed, so we do not know
 
-const SessionContext = createContext<(Session & { logout: () => Promise<void> }) | null>(null);
+const SessionContext = createContext<
+  | (Session & {
+      logout: () => Promise<void>;
+      /** After the student changed the picture, so the header shows it without a reload. */
+      setPhoto: (photoUrl: string | null) => void;
+    })
+  | null
+>(null);
 
 // T4.4: who is signed in, from GET /api/auth/me. Tokens stay in httpOnly cookies; this only
 // holds the user the API returns. Login and logout reload the page, so one fetch per load is enough.
@@ -90,6 +97,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     window.location.assign(`/${locale}`);
   }
 
+  const setPhoto = (photoUrl: string | null) =>
+    setSession((s) => (s.status === "signed-in" ? { ...s, user: { ...s.user, photoUrl } } : s));
+
   async function logout() {
     // A second click must not report a failure while the first one is leaving the page.
     if (loggingOut.current === "sending") return;
@@ -117,7 +127,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <SessionContext value={{ ...session, logout }}>
+    <SessionContext value={{ ...session, logout, setPhoto }}>
       {children}
       {logoutFailed ? (
         <div className="fixed inset-x-4 bottom-4 z-50 rounded-2xl bg-card sm:left-auto">

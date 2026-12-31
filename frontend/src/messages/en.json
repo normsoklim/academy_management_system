@@ -1202,7 +1202,10 @@
       "phoneInvalid": "Enter a valid phone number, like 012-000-000.",
       "organizationTooLong": "Use 120 characters or fewer.",
       "positionTooLong": "Use 120 characters or fewer.",
-      "invalid": "Check this field."
+      "invalid": "Check this field.",
+      "photoType": "Choose a JPEG, PNG or WebP image.",
+      "photoTooLarge": "Choose an image of 2 MB or less.",
+      "photoFailed": "Your picture could not be saved. Try again."
     },
     "profile": {
       "metaTitle": "My profile",
@@ -1228,10 +1231,13 @@
       "studentId": "Student ID",
       "email": "Email",
       "emailHint": "Contact us if you need to change the email on your account.",
-      "linkCardTitle": "Enrolled as a guest before?",
-      "linkCardText": "Link past guest enrollments to this account with a 6-digit code sent to your email.",
-      "linkCardAction": "Link past enrollments",
-      "studentIdPending": "Issued with your first enrollment"
+      "studentIdPending": "Issued with your first enrollment",
+      "photoChoose": "Upload a picture",
+      "photoReplace": "Change picture",
+      "photoRemove": "Remove picture",
+      "photoSaving": "Saving your picture…",
+      "photoSaved": "Your picture is saved.",
+      "photoRemoved": "Your picture is removed."
     },
     "enrollments": {
       "metaTitle": "My enrollments",

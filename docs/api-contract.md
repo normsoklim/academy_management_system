@@ -130,7 +130,7 @@ Errors: `400 { "errors": { field: key } }` with keys `passwordRequired`, `passwo
 Status: draft
 Auth: session
 Request: none
-Response: `200 { "user": { "id", "name", "email", "role": "student" | "coordinator" | "admin" } }`
+Response: `200 { "user": { "id", "name", "email", "role": "student" | "coordinator" | "admin", "photoUrl": string|null } }`. `photoUrl` is the picture of a student (see `PUT /api/me/photo`); staff accounts leave it out.
 Errors: `401 { "code": "unauthorized" }`.
 
 ### POST /api/auth/verify-email
@@ -196,6 +196,23 @@ Auth: student session
 Request: `{ name, phone, organization, position }` (email and `studentId` are read-only here).
 Response: `200 { "profile": { "studentId", "name", "email", "phone", "organization", "position" } }`
 Errors: `400 { "errors": { field: key } }` with keys `nameRequired`, `nameTooLong`, `phoneRequired`, `phoneInvalid`, `organizationTooLong`, `positionTooLong`; `401`.
+
+### POST /api/uploads/profile-photo
+
+Status: draft
+Auth: student session
+Request: `{ contentType: "image/jpeg"|"image/png"|"image/webp", size }` (size in bytes, at most 2 MB)
+Response: `200 { "uploadUrl", "photoUrl" }`. The browser `PUT`s the file to `uploadUrl`, as with trainer photos, and then saves `photoUrl` with `PUT /api/me/photo`.
+Errors: `400 { "code": "photo_invalid" }`; `401`; `403 { "code": "forbidden" }` for staff accounts; `429` rate limited.
+
+### PUT /api/me/photo
+
+Status: draft
+Auth: student session
+Request: `{ photoUrl: string|null }`. Null removes the picture.
+Response: `200 { "photoUrl": string|null }`
+Errors: `400 { "code": "photo_invalid" }`; `401`; `403 { "code": "forbidden" }` for staff accounts.
+Notes: accept only a URL that `POST /api/uploads/profile-photo` gave to this same student, never any other address. Check that the stored file really is an image, and save a copy without its metadata, which can hold the place where it was taken. The copy gets a new random address, which is the `photoUrl` of the answer; delete the uploaded file, and any upload that is not saved within a day. Delete the old picture when it is replaced or removed, and with the account. No staff or public answer holds the address, but whoever has the link can open the picture.
 
 ### GET /api/me/enrollments
 

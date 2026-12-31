@@ -1,13 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowUpRightIcon, CheckCircle2Icon } from "lucide-react";
+import { CheckCircle2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 
+import { AvatarPhoto } from "@/components/site/AvatarPhoto";
 import { Button } from "@/components/ui/button";
-import { Link } from "@/i18n/navigation";
 import { getProfile, updateProfile, type StudentProfile } from "@/lib/api/client";
 import { useSession } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
@@ -15,11 +15,10 @@ import { cn } from "@/lib/utils";
 import { applyFieldErrors, errorStatus } from "../../auth/components/FormParts";
 import { profileInputSchema, type ProfileInput } from "../schema";
 import { AccountError, AccountSkeleton, SignedOutCard } from "./AccountParts";
+import { ProfilePhoto } from "./ProfilePhoto";
 
 const FIELD =
   "h-[50px] w-full rounded-xl border border-border bg-[#faf9f7] px-4 text-[15px] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:border-destructive";
-const LINK =
-  "rounded font-bold text-brand-deep hover:underline focus-visible:ring-3 focus-visible:ring-ring outline-none";
 const FIELD_ERROR_KEYS = [
   "nameRequired",
   "nameTooLong",
@@ -90,6 +89,8 @@ export function ProfileForm() {
         name: state.profile?.name || session.user.name,
         email: state.profile?.email || session.user.email,
       }}
+      photoUrl={session.user.photoUrl ?? null}
+      onPhotoSaved={session.setPhoto}
       onSaved={(profile) => setState({ status: "ready", profile })}
     />
   );
@@ -97,9 +98,13 @@ export function ProfileForm() {
 
 function ProfileEditForm({
   profile,
+  photoUrl,
+  onPhotoSaved,
   onSaved,
 }: {
   profile: StudentProfile;
+  photoUrl: string | null;
+  onPhotoSaved: (photoUrl: string | null) => void;
   onSaved: (profile: StudentProfile) => void;
 }) {
   const t = useTranslations("Account.profile");
@@ -210,6 +215,11 @@ function ProfileEditForm({
           className="min-w-0 rounded-[24px] border border-border bg-card p-6 shadow-[0_30px_60px_rgb(37_36_34/0.07)] sm:p-8"
         >
           <h3 className="text-lg font-bold">{t("detailsTitle")}</h3>
+          <ProfilePhoto
+            initials={initials(profile.name)}
+            photoUrl={photoUrl}
+            onSaved={onPhotoSaved}
+          />
 
           {saveError && (
             <div
@@ -279,14 +289,15 @@ function ProfileEditForm({
           </div>
         </form>
 
-        <aside className="flex flex-col gap-5">
+        <aside>
           <div className="rounded-[24px] border border-border bg-card p-6">
             <div className="flex items-center gap-4">
               <span
                 aria-hidden="true"
-                className="grid size-14 shrink-0 place-items-center rounded-full bg-brand-deep text-lg font-bold text-white"
+                className="relative grid size-14 shrink-0 place-items-center rounded-full bg-brand-deep text-lg font-bold text-white"
               >
                 {initials(profile.name)}
+                <AvatarPhoto url={photoUrl} />
               </span>
               <div className="min-w-0">
                 <p className="truncate text-lg font-bold">{profile.name}</p>
@@ -312,19 +323,6 @@ function ProfileEditForm({
                 </p>
               </div>
             </dl>
-          </div>
-          <div className="rounded-[24px] border border-border bg-cream p-6">
-            <h3 className="text-base font-bold">{t("linkCardTitle")}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              {t("linkCardText")}
-            </p>
-            <Link
-              href="/account/link-enrollment"
-              className={cn("mt-4 inline-flex items-center gap-2 text-sm", LINK)}
-            >
-              {t("linkCardAction")}
-              <ArrowUpRightIcon aria-hidden="true" className="size-4" />
-            </Link>
           </div>
         </aside>
       </div>

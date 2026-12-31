@@ -45,7 +45,7 @@ Locales: `en` (launch) and `km` (ready) for all public, auth and account pages (
 
 | Page | Route | Access | API |
 | --- | --- | --- | --- |
-| Account profile | `/account` | Student | `GET /api/auth/me`, `GET /api/me/profile`, `PATCH /api/me/profile`, `POST /api/auth/logout` |
+| Account profile | `/account` | Student | `GET /api/auth/me`, `GET /api/me/profile`, `PATCH /api/me/profile`, `POST /api/uploads/profile-photo`, `PUT /api/me/photo`, `POST /api/auth/logout` |
 | My enrollments | `/account/enrollments` | Student | `GET /api/me/enrollments` (newest first, confirmed/pending/cancelled) |
 | My membership | `/account/membership` (`MEMBERSHIP` flag, else 404) | Student | `GET /api/me/membership`, `POST /api/me/membership/renew`, `POST /api/me/membership/cancel`, `GET /api/me/payments?type=membership` |
 | My payments | `/account/payments` (`PAYMENTS` flag, else 404; `?page=`) | Student | `GET /api/me/payments`, `GET /api/payments/:id/documents/:documentId` |
