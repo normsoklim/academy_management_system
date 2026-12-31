@@ -107,6 +107,7 @@ import {
   unauthorized,
   wantsStaffList,
 } from "./session";
+import { changeStore } from "./shared-read";
 import { publicStaffUser } from "./staff";
 
 const ok = (status = 200) => HttpResponse.json(null, { status });
@@ -460,7 +461,7 @@ const authHandlers = [
       );
     }
     if (staff) {
-      await fetch(STAFF_STORE, {
+      await changeStore(STAFF_STORE, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password: body.newPassword }),
@@ -493,7 +494,7 @@ const adminUsersHandlers = [
     if (!body) return HttpResponse.json({ code: "invalid_body" }, { status: 400 });
     if (!assignableRoles(me.role).includes(body.role)) return roleNotAllowed();
     await delay(500);
-    const response = await fetch(STAFF_STORE, {
+    const response = await changeStore(STAFF_STORE, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -517,9 +518,13 @@ const adminUsersHandlers = [
     const target = (await fetchStaffAccounts()).find((account) => account.id === id);
     if (target && !removableRoles(me.role).includes(target.role)) return roleNotAllowed();
     await delay(400);
-    const response = await fetch(`${STAFF_STORE}?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
+    const response = await changeStore(
+      STAFF_STORE,
+      {
+        method: "DELETE",
+      },
+      `?id=${encodeURIComponent(id)}`,
+    );
     const data = (await response.json().catch(() => null)) as { code?: string } | null;
     if (response.status === 404 && data?.code === "user_not_found")
       return HttpResponse.json({ code: "user_not_found" }, { status: 404 });

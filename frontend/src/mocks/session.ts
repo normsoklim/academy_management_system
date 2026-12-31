@@ -3,6 +3,7 @@ import type { ZodType } from "zod";
 
 import { can, type Permission } from "@/lib/auth/permissions";
 
+import { readStore } from "./shared-read";
 import type { MockStaffAccount } from "./staff";
 
 // Who is signed in, and the error answers every mock endpoint shares. Used by handlers.ts and phase2/.
@@ -34,10 +35,8 @@ async function fetchStaffStore(): Promise<{
   deletedEmails: string[];
 }> {
   try {
-    const response = await fetch(STAFF_STORE, { cache: "no-store" });
-    if (!response.ok) return { accounts: [], deletedEmails: [] };
-    const data = (await response.json()) as StaffStoreData;
-    return { accounts: data.users ?? [], deletedEmails: data.deletedEmails ?? [] };
+    const data = await readStore<StaffStoreData>(STAFF_STORE);
+    return { accounts: data?.users ?? [], deletedEmails: data?.deletedEmails ?? [] };
   } catch {
     return { accounts: [], deletedEmails: [] };
   }

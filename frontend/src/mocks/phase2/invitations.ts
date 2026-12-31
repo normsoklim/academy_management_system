@@ -5,6 +5,7 @@ import { inviteSchema, type InviteInput } from "@/features/admin/trainers/access
 import { registerRequestSchema } from "@/features/auth/schema";
 
 import { fetchStaffAccounts, invalid, STAFF_STORE } from "../session";
+import { changeStore } from "../shared-read";
 import { readTrainers } from "../trainers-store";
 import { mockStore, problem, recordAudit, requirePermission } from "./store";
 
@@ -106,7 +107,7 @@ export const invitationsHandlers = [
       (await findTrainerAccount(trainer.name))
     )
       return problem(400, "token_invalid");
-    const response = await fetch(STAFF_STORE, {
+    const response = await changeStore(STAFF_STORE, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

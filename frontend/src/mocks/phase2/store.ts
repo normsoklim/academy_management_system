@@ -4,6 +4,7 @@ import { can, type Permission } from "@/lib/auth/permissions";
 import type { AuditEntry, AuditObjectType, Person } from "@/lib/api/phase2";
 
 import { forbidden, hasActiveSession, mockUser, sessionEmail, unauthorized } from "../session";
+import { changeStore, readStore } from "../shared-read";
 import { seedAuditEntries } from "./audit-seed";
 
 // Shared by every Phase 2 mock: saved values, sign-in checks, paging, reasons and the audit log.
@@ -29,13 +30,12 @@ export function mockStore<T>(name: string, seed: T, linked?: unknown) {
   const url = storeUrl(name, linked === undefined ? seed : [seed, linked]);
   return {
     async read(): Promise<T> {
-      const response = await fetch(url, { cache: "no-store" });
-      if (!response.ok) throw new Error(`mock store ${name} unavailable`);
-      const { value } = (await response.json()) as { value: T | null };
-      return value ?? structuredClone(seed);
+      const saved = await readStore<{ value: T | null }>(url);
+      if (!saved) throw new Error(`mock store ${name} unavailable`);
+      return saved.value ?? structuredClone(seed);
     },
     async write(value: T) {
-      const response = await fetch(url, {
+      const response = await changeStore(url, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ value }),

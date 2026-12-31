@@ -2,6 +2,14 @@
 
 Newest entry first. Use the handoff template in `AGENT.md`.
 
+## 2026-12-31 | Slow pages for signed-in members | done
+
+- Branch: main.
+- Done: pages were slow for members because of the mocks, not the design. Pricing the course list for a member read the same dev stores about 1,000 times on Home. Callers that ask at the same moment now share one read (`src/mocks/shared-read.ts`). After joining and paying, the slowest request on Home went from 2.3 s to 0.45 s, and on a course page from 1.2 s to 0.45 s.
+- Files touched: frontend/src/mocks.
+- Checks: lint ✓, typecheck ✓, unit tests ✓ (917), all 118 browser tests ✓, builds with the LMS flag on and off ✓.
+- Requests for backend: `GET /courses` should price the whole list in one go for a member, not one query for each course.
+
 ## 2026-12-31 | Policy pages with placeholder text | done, text missing
 
 - Branch: main.
