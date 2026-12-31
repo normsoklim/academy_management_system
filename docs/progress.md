@@ -6,7 +6,7 @@ Newest entry first. Use the handoff template in `AGENT.md`.
 
 - Branch: main.
 - Done: the staff course form has a "Course page text" section: what people will learn, skills, and modules, or an agenda for a webinar. A preview shows it before saving, and the publish confirmation says which parts are empty. The public course page shows the saved text of a published course. Trainers without a photo show their initials instead of a grey box. The line "you agree to the Terms" is built on register, enroll, group registration, contact and the checkouts, but hidden behind `NEXT_PUBLIC_FEATURE_POLICIES` (off).
-- Not done: the texts are still samples. The agreement line stays off until the policy text is approved, D15 and D16 are decided and the API records acceptance. "Continue with Google" and a 100% discount code have no such line. `TrainerPhoto.tsx` and the `Trainers.photo` message are not used any more; deleting them needs the user's OK.
+- Not done: the texts are still samples. The agreement line stays off until the policy text is approved, D15 and D16 are decided and the API records acceptance. "Continue with Google" and a 100% discount code have no such line.
 - Next step: get the real course texts and the approved policy text.
 - Good to know: saved text reaches the public page only with `NEXT_PUBLIC_FEATURE_TRAINER_PORTAL` on.
 - Files touched: frontend/src/features/{admin/courses,catalog,policies,trainers} and the forms, mocks, messages, e2e/course-text.spec.ts, docs/api-contract.md, docs/decisions.

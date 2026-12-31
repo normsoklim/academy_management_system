@@ -398,7 +398,6 @@
     "expertise": "Expertise",
     "viewProfile": "View profile",
     "viewProfileOf": "View profile of {name}",
-    "photo": "Photo of {name}",
     "empty": "No trainers to show yet. Please check back soon.",
     "profile": {
       "about": "About",
