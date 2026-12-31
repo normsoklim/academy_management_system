@@ -5,6 +5,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { InlineScript } from "@/components/site/InlineScript";
 import { SiteChrome } from "@/components/site/SiteChrome";
 import { SiteFooter } from "@/components/site/SiteFooter";
+import { REFRESH_POSITION_SCRIPT } from "@/components/site/refresh-position";
 import { ScrollReveal } from "@/components/site/ScrollReveal";
 import { ScrollToTopOnRefresh } from "@/components/site/ScrollToTop";
 import { SiteHeader } from "@/components/site/SiteHeader";
@@ -50,6 +51,7 @@ export default async function LocaleLayout({ children }: LayoutProps<"/[locale]"
             <SiteChrome>
               <SiteFooter />
             </SiteChrome>
+            <InlineScript html={REFRESH_POSITION_SCRIPT} />
             <ScrollToTopOnRefresh />
             {/* usePathname needs Suspense under cacheComponents. */}
             <Suspense>

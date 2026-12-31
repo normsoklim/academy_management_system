@@ -2,6 +2,14 @@
 
 Newest entry first. Use the handoff template in `AGENT.md`.
 
+## 2026-12-31 | Smooth glide to the top after a refresh | done
+
+- Branch: main (a first part is in `ebffea9`).
+- Done: the refresh glide no longer jerks. It goes on from the new place when content loads above, never leaps ahead after a slow frame, and the page opens at the old position before the first paint (Safari's engine painted the top first). The event and trainer placeholders on Home have the height of the real cards on desktop.
+- Files touched: frontend/src/components/site/{ScrollToTop.tsx,refresh-position.ts}, app/[locale]/layout.tsx, features/home, e2e/refresh-glide.spec.ts.
+- Checks: lint ✓, typecheck ✓, unit tests ✓ (916), all 116 browser tests ✓ (the two new ones fail on the old code), builds with the LMS flag on and off ✓.
+- Requests for backend: none.
+
 ## 2026-12-31 | Course pages after the Coursera layout (D61) | done on mocks
 
 - Branch: main.

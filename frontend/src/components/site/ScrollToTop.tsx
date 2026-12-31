@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 
-const DURATION_MS = 1400;
+const MAX_DURATION_MS = 1800;
+const MAX_FRAME_MS = 32;
 
 /** Glides to the top, or jumps for people who ask their device for less motion. */
 export function scrollToTop() {
@@ -15,7 +16,9 @@ export function scrollToTop() {
   for (const type of ["wheel", "touchstart", "pointerdown", "keydown"])
     window.addEventListener(type, () => visitor.abort(), { passive: true, signal: visitor.signal });
   const path = window.location.pathname;
-  const begin = performance.now();
+  const duration = Math.min(800 + from / 5, MAX_DURATION_MS);
+  let before = performance.now();
+  let elapsed = 0;
   let last = from;
   let left = 1; // share of the way still to go
   const step = (now: number) => {
@@ -23,9 +26,12 @@ export function scrollToTop() {
     if (visitor.signal.aborted || window.location.pathname !== path) return visitor.abort();
     // Content that loads above makes the browser move the page: glide on from there, not back.
     if (Math.abs(window.scrollY - last) > 2) from = window.scrollY / left;
-    const t = Math.min(Math.max((now - begin) / DURATION_MS, 0), 1);
-    const eased = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
-    left = 1 - eased;
+    // After a slow frame (the page is still starting up), go on from there instead of leaping ahead.
+    elapsed += Math.min(Math.max(now - before, 0), MAX_FRAME_MS);
+    before = now;
+    const t = Math.min(elapsed / duration, 1);
+    // A sine curve: steeper ones rush through the middle, and long pages then seem to stutter.
+    left = (1 + Math.cos(Math.PI * t)) / 2;
     window.scrollTo(0, from * left);
     last = window.scrollY;
     if (t < 1) requestAnimationFrame(step);
