@@ -12,6 +12,8 @@ export const features = {
   system: process.env.NEXT_PUBLIC_FEATURE_SYSTEM === "enabled",
   /** Phase 3 (D58): online courses, learning pass, lesson player and quizzes. */
   lms: process.env.NEXT_PUBLIC_FEATURE_LMS === "enabled",
+  /** Phase 4 (D63): the KPI dashboard of the Administrator. */
+  kpi: process.env.NEXT_PUBLIC_FEATURE_KPI === "enabled",
   /**
    * The line "you agree to the Terms" on the forms. Off until the policy pages hold the approved
    * text: nobody can agree to a draft.

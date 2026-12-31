@@ -89,7 +89,9 @@ In scope: batches and sessions, trainer portal, membership, payments, invoices, 
 
 Phase 3: the 14 screens of the online LMS canvas (D58) and the five parts in D59 (unpublishing, new courses, progress of one student, reports, discount codes) and the three in D60 (learning pass price, live catalog, free lesson), on mocks, behind `NEXT_PUBLIC_FEATURE_LMS`.
 
-Do not build: other Phase 3 work; Management dashboards, corporate portal, marketing automation or recommendations (Phase 4); native apps.
+Phase 4: only the KPI dashboard (D63), on mocks, behind `NEXT_PUBLIC_FEATURE_KPI`.
+
+Do not build: other Phase 3 work; other Phase 4 work (corporate portal, marketing automation, recommendations); native apps.
 
 - **Feature flags:** every Phase 2 screen and menu item sits behind a flag in `frontend/src/lib/features.ts` (`NEXT_PUBLIC_FEATURE_*=enabled`, off by default, read at build time). With every flag off, the site behaves as in Phase 1. A flag hides screens; the API still enforces access.
 - **The server decides** prices, discounts, seats, eligibility and payment status. The frontend sends choices and shows what the API returns. It never calculates a total to charge or marks a payment as paid.

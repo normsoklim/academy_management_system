@@ -1490,6 +1490,7 @@
       "events": "Events",
       "inquiries": "Inquiries",
       "reports": "Reports",
+      "kpis": "KPI dashboard",
       "my-batches": "My batches",
       "payments": "Payments",
       "memberships": "Memberships",
@@ -1510,6 +1511,7 @@
       "events": "Manage events.",
       "inquiries": "Read and close messages from the contact form.",
       "reports": "Registrations, seats and fill rates across courses",
+      "kpis": "The main numbers of the Academy, compared with the time before",
       "my-batches": "Sessions, rosters and attendance for assigned batches",
       "payments": "Payments, refunds and reconciliation",
       "memberships": "Subscribers, renewals and the membership price",
@@ -5041,6 +5043,86 @@
           "notPassed": "Not passed, {count, plural, one {# try} other {# tries}}, best {percent}%",
           "passedNoRecord": "Passed, no tries recorded"
         }
+      }
+    },
+    "kpis": {
+      "loading": "Loading the KPIs…",
+      "loadError": "The KPIs could not be loaded.",
+      "export": "Export CSV",
+      "filters": {
+        "legend": "Choose the dates",
+        "from": "From",
+        "to": "To"
+      },
+      "range": "{from} to {to}, compared with {beforeFrom} to {beforeTo}",
+      "noData": "No data",
+      "before": "Before: {value}",
+      "up": "Up {change}",
+      "down": "Down {change}",
+      "same": "No change",
+      "points": "{value} points",
+      "open": "Open report",
+      "openLabel": "Open the report for {kpi}",
+      "titles": {
+        "students": "New students",
+        "enrollments": "Confirmed enrollments",
+        "fillRate": "Fill rate",
+        "attendance": "Attendance rate",
+        "completion": "Course completion",
+        "memberships": "Active members",
+        "revenue": "Net revenue",
+        "learning": "Active online learners",
+        "certificates": "Certificates issued"
+      },
+      "hints": {
+        "students": "First enrollment in these dates",
+        "enrollments": "Enrolled in these dates and confirmed now",
+        "fillRate": "Confirmed seats of all courses, whatever the dates",
+        "attendance": "Sessions that ended in these dates",
+        "completion": "Batches with a certificate that ended in these dates and are marked completed. Missing attendance or results count as not completed.",
+        "memberships": "Active today, whatever the dates",
+        "revenue": "Confirmed payments minus refunds",
+        "learning": "Watched a lesson or tried a quiz",
+        "certificates": "By the day of issue"
+      },
+      "measures": {
+        "newStudents": "New students",
+        "confirmed": "Confirmed",
+        "pending": "Pending",
+        "cancelled": "Cancelled",
+        "fillRate": "Fill rate",
+        "attendanceRate": "Attendance rate",
+        "sessions": "Sessions held",
+        "unmarked": "Attendance not marked",
+        "completionRate": "Completion rate",
+        "eligible": "Met the rules",
+        "enrolled": "Enrolled",
+        "active": "Active now",
+        "new": "New",
+        "renewed": "Renewals",
+        "membersCancelled": "Cancelled",
+        "expired": "Expired",
+        "net": "Net revenue",
+        "paid": "Paid",
+        "refunded": "Refunded",
+        "activeLearners": "Active learners",
+        "lessonsFinished": "Lessons finished",
+        "quizPass": "Quiz pass rate",
+        "coursesFinished": "Courses finished",
+        "issued": "Issued",
+        "checked": "Successful checks",
+        "revoked": "Revoked"
+      },
+      "csv": {
+        "kpi": "KPI",
+        "measure": "Measure",
+        "unit": "Unit",
+        "before": "Before"
+      },
+      "units": {
+        "count": "Number",
+        "percent": "%",
+        "cents": "USD"
       }
     }
   },

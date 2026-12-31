@@ -8,6 +8,7 @@ import {
   CalendarRangeIcon,
   ClipboardListIcon,
   CreditCardIcon,
+  GaugeIcon,
   GraduationCapIcon,
   IdCardIcon,
   InboxIcon,
@@ -34,6 +35,7 @@ export type AdminNavKey =
   | "events"
   | "inquiries"
   | "reports"
+  | "kpis"
   | "batches"
   | "my-batches"
   | "payments"
@@ -124,6 +126,14 @@ export const adminNav: readonly AdminNavItem[] = [
     href: "/admin/reports",
     Icon: BarChart3Icon,
     permission: "academy.manage",
+  },
+  {
+    key: "kpis",
+    group: "office",
+    href: "/admin/kpis",
+    Icon: GaugeIcon,
+    permission: "kpi.view",
+    feature: "kpi",
   },
   {
     key: "my-batches",

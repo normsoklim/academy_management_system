@@ -109,6 +109,7 @@ Built on mocks. Each needs its flag (`frontend/src/lib/features.ts`) and role (`
 | Online courses | `/admin/online-courses` (`?status`), `/admin/online-courses/[code]` (`?tab=lessons, quiz, completion, access`), `/admin/online-courses/[code]/results`, `/admin/online-courses/[code]/students` (`?q, page`), `/admin/online-courses/[code]/students/[studentId]` | Trainer (own courses), Coordinator, Admin | `LMS` |
 | Course access | `/admin/course-access` (`?q, status, open`) | Admin | `LMS` |
 | Settings and audit log | `/admin/settings` (`?tab=general, roles, pricing, notifications, audit`) | Admin | `SYSTEM` |
+| KPI dashboard (D63) | `/admin/kpis` (`?from, to`) | Admin | `KPI` |
 
 ## Developer pages (`/dev/..., development only)
 

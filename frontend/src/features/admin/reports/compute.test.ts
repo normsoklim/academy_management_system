@@ -259,6 +259,7 @@ describe("reportViews", () => {
     certificates: false,
     system: false,
     lms: false,
+    kpi: false,
     policies: false,
   };
   const on = { ...off, trainerPortal: true, certificates: true, membership: true };

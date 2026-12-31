@@ -13,6 +13,7 @@ const flags = (on: boolean): Features => ({
   certificates: on,
   system: on,
   lms: on,
+  kpi: on,
   policies: on,
 });
 const off = flags(false);
@@ -47,6 +48,7 @@ describe("admin nav", () => {
       "admin",
       [
         ...academy,
+        "kpis",
         "payments",
         "memberships",
         "promotions",
@@ -73,7 +75,7 @@ describe("admin nav", () => {
       ["teaching", ["courses", "trainers", "events", "certificates"]],
       ["online", ["online-courses", "course-access"]],
       ["sales", ["payments", "memberships", "promotions"]],
-      ["office", ["reports", "users", "settings"]],
+      ["office", ["reports", "kpis", "users", "settings"]],
     ]);
     expect(groups("trainer", on)).toEqual([
       [null, ["my-batches"]],

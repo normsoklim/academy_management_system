@@ -34,6 +34,8 @@ const staticPermissions = {
   "access.manage": ["admin"],
   "accounts.manage": ["admin"],
   "system.manage": ["admin"],
+  // Phase 4 (D63). Opens the page only: every report behind it keeps its own permission.
+  "kpi.view": ["admin"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof staticPermissions;

@@ -2,6 +2,17 @@
 
 Newest entry first. Use the handoff template in `AGENT.md`.
 
+## 2026-12-31 | P4.1 KPI dashboard (D63) | done on mocks
+
+- Branch: main.
+- Done, asked for by the user: `/admin/kpis`, read-only and for the Administrator only, behind `NEXT_PUBLIC_FEATURE_KPI` (off). It shows the nine KPIs of the project plan for the chosen dates, compared with the same number of days before, with a CSV export and a link to the report behind each number, except completion. It reads the existing reports, so there is no new endpoint.
+- Not done: no churn percent, because the memberships report knows only the current state. No category filter and no charts. The rest of Phase 4 stays closed.
+- Next step: compare the backend code (`normsoklim/academy_management_api`) with `docs/api-contract.md` and update `docs/backend-alignment.md`, then connect login first (T2.10).
+- Files touched: frontend/src/features/admin/{kpis,nav.ts,certificates/api.ts}, app/admin/kpis, lib/{features,auth/permissions}.ts, mocks/phase2/certificates.ts, messages/en.json, e2e/kpis.spec.ts, docs, CLAUDE.md, AGENT.md, .env.example.
+- Checks: lint ✓, typecheck ✓, unit tests ✓ (945), all 122 browser tests ✓, builds with every flag on and off ✓, the page looked at in 375 and 1280 px (no sideways scroll at 768). Two advisor reviews: nothing blocking, their findings are fixed.
+- Blockers / questions: is revenue after refunds the right headline? Does the business want the read-only Management role of the project plan?
+- Requests for backend: `completedBatchEnrollments` and `eligibleEnrollments` in the certificates report, the permission `kpi.view` for the Administrator, and later churn counted from history. Also: the `backend` link in this repository has no `.gitmodules`, so a fresh clone gets an empty folder.
+
 ## 2026-12-31 | Staff write the course page text, trainer initials, agreement line (D62) | done on mocks
 
 - Branch: main.

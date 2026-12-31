@@ -572,7 +572,14 @@ export const certificatesHandlers: RequestHandler[] = [
       : null;
     const length = params.get("groupBy") === "day" ? 10 : 7;
     const report: CertificateReport = {
-      summary: { issued: 0, revoked: 0, lookupsByToken: 0, lookupsByNumber: 0 },
+      summary: {
+        issued: 0,
+        revoked: 0,
+        lookupsByToken: 0,
+        lookupsByNumber: 0,
+        completedBatchEnrollments: 0,
+        eligibleEnrollments: 0,
+      },
       byPeriod: [],
       byCourse: [],
     };
@@ -598,6 +605,14 @@ export const certificatesHandlers: RequestHandler[] = [
       if (certificate.revokedAt) count(certificate, "revoked", certificate.revokedAt);
     }
     report.byPeriod.sort((a, b) => a.period.localeCompare(b.period));
+    // The sample with the revoked certificate finished the course too.
+    const revokedHolder = holders.find((h) => h.number === revokedSeed)!.holder;
+    for (const c of [...(await completions()), revokedHolder]) {
+      if (c.kind !== "batch" || !c.endsAt || !inPeriod(day(c.endsAt))) continue;
+      if (validCategory && !c.courseCode.startsWith(validCategory)) continue;
+      report.summary.completedBatchEnrollments++;
+      if (c.eligibility.eligible) report.summary.eligibleEnrollments++;
+    }
     for (const lookup of [...lookups, ...(await lookupStore.read())]) {
       if (!inPeriod(lookup.day)) continue;
       report.summary[lookup.by === "token" ? "lookupsByToken" : "lookupsByNumber"]++;

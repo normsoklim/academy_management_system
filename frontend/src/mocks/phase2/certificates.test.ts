@@ -126,7 +126,17 @@ describe("certificate mocks", () => {
       revoked: 1,
       lookupsByToken: 112,
       lookupsByNumber: 9,
+      // 11 sample people and the 2 of AI2601-101, one of them without a result. AI2602-101
+      // ended too, but nobody marked it completed.
+      completedBatchEnrollments: 13,
+      eligibleEnrollments: 11,
     });
+    const law = await callApi<{ summary: object }>(
+      "admin",
+      "GET",
+      "/reports/certificates?category=LAW",
+    );
+    expect(law.body.summary).toMatchObject({ completedBatchEnrollments: 0 });
   });
 });
 

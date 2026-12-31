@@ -864,8 +864,9 @@ Notes: covers sessions that ended in the period, for confirmed enrollments; canc
 Status: draft
 Auth: coordinator, admin
 Request: also `groupBy` (`month|day`, default `month`).
-Response: `200 { "summary": { issued, revoked, lookupsByToken, lookupsByNumber }, "byPeriod": [{ period, issued, revoked }], "byCourse": [{ courseCode, courseTitle, category, issued, revoked }] }`.
+Response: `200 { "summary": { issued, revoked, lookupsByToken, lookupsByNumber, completedBatchEnrollments, eligibleEnrollments }, "byPeriod": [{ period, issued, revoked }], "byCourse": [{ courseCode, courseTitle, category, issued, revoked }] }`.
 Notes: `issued` counts by `issuedAt` and `revoked` by `revokedAt`, so a certificate can count in both. Lookups follow the dates but not `category`. `period` as in `GET /api/admin/reports`.
+`completedBatchEnrollments` (D63) counts the confirmed enrollments of completed batches with a certificate whose `endsAt` falls in the period; `eligibleEnrollments` counts those of them that meet the completion rules of their batch. A person in two batches counts twice. Missing attendance or a missing result counts as not eligible. Online courses are in neither. A certificate that was revoked later changes neither.
 
 ---
 
@@ -1667,6 +1668,10 @@ Response: `200 { "summary": { activeLearners, lessonsFinished, quizTries, quizPa
 
 `GET /api/admin/reports/online-income`. Auth: `finance.view`. Request: the dates and `groupBy` of `GET /api/admin/reports/finance`.
 Response: `200 { "single": IncomeRow, "pass": IncomeRow, "byPeriod": [{ period, singleNetCents, passNetCents }], "byCourse": [{ code, title, sold, netCents }] }` with `IncomeRow`: `{ sold, paidCents, refundedCents, netCents, sharePercent: number|null }`. The same rules as the finance report, so the two nets add up to its `online_course` and `learning_pass` types for the same dates. `sharePercent` is the share of net, null when the total is not above 0 or one net is below 0.
+
+### Phase 4 KPI dashboard (D63)
+
+Status: draft. No endpoint of its own: `/admin/kpis` reads `reports`, `reports/attendance`, `reports/certificates`, `reports/memberships`, `reports/finance` and `reports/learning`, each for the chosen dates and for the equally long range before them. Each keeps its own permission. The page itself needs the new permission `kpi.view`, which only the Administrator has. A read-only Management role would also need read access to all six reports.
 
 ### Changes to GET /api/courses (online courses in the public catalog)
 

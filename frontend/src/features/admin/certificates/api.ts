@@ -52,7 +52,16 @@ export type CertificateCandidate = {
 };
 
 export type CertificateReport = {
-  summary: { issued: number; revoked: number; lookupsByToken: number; lookupsByNumber: number };
+  summary: {
+    issued: number;
+    revoked: number;
+    lookupsByToken: number;
+    lookupsByNumber: number;
+    /** Confirmed enrollments of completed certificate batches whose last day is in the period (D63). */
+    completedBatchEnrollments: number;
+    /** Those of them that met the completion rules. */
+    eligibleEnrollments: number;
+  };
   byPeriod: { period: string; issued: number; revoked: number }[];
   byCourse: {
     courseCode: string;

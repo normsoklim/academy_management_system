@@ -16,6 +16,7 @@ const flags = (on = true): Features => ({
   certificates: on,
   system: on,
   lms: on,
+  kpi: on,
   policies: on,
 });
 
@@ -52,6 +53,7 @@ const phase2: [string, Permission, Permission | null, string][] = [
   ["Issue and revoke certificates", "certificates.manage", "certificates.view", "- - - R - y"],
   ["Create Coordinator and Trainer accounts", "accounts.manage", null, "- - - - - y"],
   ["System settings, audit log", "system.manage", null, "- - - - - y"],
+  ["KPI dashboard (D63)", "kpi.view", null, "- - - - - y"],
 ];
 
 const cells = (row: string) => row.split(" ") as Cell[];
