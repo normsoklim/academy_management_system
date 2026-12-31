@@ -54,18 +54,18 @@ import {
   updateTries,
 } from "./quizzes";
 import { fieldErrors, mockStore, problem, requirePermission } from "./store";
+import { passPriceCents } from "./system";
 
 // Online LMS (Phase 3 draft). Kept beside the Phase 2 mocks to share their sign-in checks and tests.
 // Any student has the learning of the design. phan.sreyneang@example.com has no pass,
 // passended@example.com lost it, newpass@example.com has started nothing with it,
 // granted@example.com got the HR course from the Academy, revoked@example.com lost the AI course,
 // refunded@example.com got the money for it back, waiting@example.com has a certificate to be approved,
-// gracepass@example.com must pay for the next month at an older price, cancelledpass@example.com
+// gracepass@example.com must pay for the next month, cancelledpass@example.com
 // stopped, nopasssale@example.com cannot buy a pass.
 // empty@example.com has nothing yet and profilefail@example.com gets an error.
 const at = (date: string) => `${date}T09:00:00+07:00`;
 
-const PASS_PRICE_CENTS = 1200;
 type SeedPass = Omit<LearningPass, "courseCount">;
 
 // What every student of the design has done: the first `done` steps, and what the player saved since.
@@ -151,14 +151,14 @@ const activePass: SeedPass = {
   renewalPriceCents: null,
 };
 /** Ended the day before it is paid, so it can be renewed on whatever day the mocks run. */
-const gracePass = (paidAt = Date.now()): SeedPass => {
+const gracePass = (priceCents: number | null, paidAt = Date.now()): SeedPass => {
   const end = paidAt - 86_400_000;
   return {
     ...activePass,
     status: "grace",
     currentPeriodEnd: new Date(end).toISOString(),
     graceUntil: new Date(end + PASS_GRACE_MS).toISOString(),
-    renewalPriceCents: 1000,
+    renewalPriceCents: priceCents,
   };
 };
 const passes: Record<string, SeedPass> = {
@@ -182,7 +182,11 @@ const lost: Record<string, "revoked" | "refunded"> = {
 };
 
 /** The pass after the months paid here. Null when the last one is over. */
-function paidPass(before: SeedPass | null, bought: BoughtPass): SeedPass | null {
+function paidPass(
+  before: SeedPass | null,
+  bought: BoughtPass,
+  priceCents: number | null,
+): SeedPass | null {
   const paid = passAfter(before?.currentPeriodEnd ?? null, bought);
   if (!paid) return before;
   if (!paid.open) return null;
@@ -193,7 +197,7 @@ function paidPass(before: SeedPass | null, bought: BoughtPass): SeedPass | null 
     status: grace ? "grace" : "active",
     currentPeriodEnd: end,
     graceUntil: grace ? new Date(Date.parse(end) + PASS_GRACE_MS).toISOString() : null,
-    renewalPriceCents: grace ? PASS_PRICE_CENTS : null,
+    renewalPriceCents: grace ? priceCents : null,
   };
 }
 
@@ -211,17 +215,18 @@ async function studentOf(email: string, settled = false) {
     "refunded",
     "nopasssale",
   ];
+  const priceCents = await passPriceCents();
   const seedPass = noPass.includes(email.replace("@example.com", ""))
     ? null
     : email === "gracepass@example.com"
-      ? gracePass(bought.pass.months[0] && Date.parse(bought.pass.months[0].sentAt))
+      ? gracePass(priceCents, bought.pass.months[0] && Date.parse(bought.pass.months[0].sentAt))
       : (passes[email] ?? activePass);
   const grants = await grantsOf(email);
   const changes = await accessChanges.read();
   const changeOf = (code: string | null) => changes[accessId(email, code)];
   const passRemoved = Boolean(changeOf(null)?.removedAt);
   const courseCount = live.filter((c) => c.published && c.passEligible).length;
-  const ownPass = passRemoved ? null : paidPass(seedPass, bought.pass);
+  const ownPass = passRemoved ? null : paidPass(seedPass, bought.pass, priceCents);
   const pass: LearningPass | null = ownPass && {
     ...ownPass,
     courseCount,
@@ -229,9 +234,9 @@ async function studentOf(email: string, settled = false) {
     renewalPriceCents: courseCount ? ownPass.renewalPriceCents : null,
   };
   const passOffer =
-    passRemoved || !courseCount || email === "nopasssale@example.com"
+    passRemoved || !courseCount || priceCents === null || email === "nopasssale@example.com"
       ? null
-      : { priceCents: PASS_PRICE_CENTS, courseCount };
+      : { priceCents, courseCount };
   const removed = (course: LiveCourse) => Boolean(changeOf(course.code)?.removedAt);
   const { courses: watched } = await watchStore(email).read();
   const seeds = progress
@@ -641,7 +646,7 @@ async function onlineCourse(course: LiveCourse, email: string): Promise<OnlineCo
     syllabus: course.syllabus.map(({ title, steps }) => ({
       title,
       steps: steps.map((step) => {
-        // The first lesson is the free preview. The final quiz opens after everything else.
+        // One lesson is the free preview (D60). The final quiz opens after everything else.
         const state = !open
           ? step.id === course.freeId
             ? "free"

@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Link, getPathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
-import { CATEGORIES, catalogHref, catalogItems, hiddenEntries, type CatalogQuery } from "../query";
+import { CATEGORIES, catalogHref, hiddenEntries, type CatalogQuery } from "../query";
 import { CATEGORY_STYLE } from "./CourseParts";
 import { SortSelect } from "./SortSelect";
 
@@ -53,9 +53,15 @@ export function HeroSearch({ q }: { q: CatalogQuery }) {
 }
 
 // Department chips with counts (every filter applied except the department itself).
-export function CategoryBar({ q }: { q: CatalogQuery }) {
+export function CategoryBar({
+  q,
+  counts,
+}: {
+  q: CatalogQuery;
+  counts: Partial<Record<(typeof CATEGORIES)[number], number>>;
+}) {
   const t = useTranslations("Catalog");
-  const base = catalogItems(q, true);
+  const all = CATEGORIES.reduce((sum, c) => sum + (counts[c] ?? 0), 0);
   const chips = [undefined, ...CATEGORIES] as const;
   return (
     <div className="border-b border-border bg-card">
@@ -67,7 +73,7 @@ export function CategoryBar({ q }: { q: CatalogQuery }) {
       >
         {chips.map((c) => {
           const on = q.category === c;
-          const count = c ? base.filter((x) => x.category === c).length : base.length;
+          const count = c ? (counts[c] ?? 0) : all;
           return (
             <Link
               key={c ?? "all"}
@@ -98,13 +104,16 @@ export function CategoryBar({ q }: { q: CatalogQuery }) {
   );
 }
 
-export function Toolbar({ q, total }: { q: CatalogQuery; total: number }) {
+/** `total` is null while a new filter loads. */
+export function Toolbar({ q, total }: { q: CatalogQuery; total: number | null }) {
   const t = useTranslations("Catalog");
   const scope = q.category ? t("scopeIn", { dept: q.category }) : t("scopeAll");
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <p aria-live="polite" className="text-[15px] text-foreground/80">
-        <strong className="font-bold text-foreground">{t("count", { count: total })}</strong>{" "}
+        <strong className="font-bold text-foreground">
+          {total === null ? t("loading") : t("count", { count: total })}
+        </strong>{" "}
         {scope}
         {q.format && ` · ${t(`format.${q.format}`)}`}
       </p>

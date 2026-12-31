@@ -105,7 +105,7 @@ export function AuditLogPanel() {
   const record = (entry: AuditEntry) =>
     entry.objectType === "settings"
       ? tLog(`areas.${settingsArea(entry)}`)
-      : entry.objectType === "plan_price"
+      : entry.objectType === "plan_price" || entry.objectType === "pass_price"
         ? tLog("areas.pricing")
         : entry.objectId;
   const action = (entry: AuditEntry) => {

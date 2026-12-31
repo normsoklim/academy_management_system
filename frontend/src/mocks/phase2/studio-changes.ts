@@ -12,7 +12,7 @@ type Version = {
     title: string;
     steps: Pick<DraftStep, "id" | "kind" | "title" | "missingCaptions" | "files">[];
   }[];
-} & Pick<StudioCourseDetail, "quizzes" | "rules">;
+} & Pick<StudioCourseDetail, "quizzes" | "rules"> & { freeId?: string | null };
 type Item = { id: string; title: string; what: "module" | "lesson" | "quiz"; module: string };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -45,6 +45,14 @@ export function changesBetween(live: Version, draft: Version): CourseChange[] {
   const order = (list: Item[]) =>
     list.filter((i) => old.has(i.id) && kept.has(i.id)).map((i) => [i.id, i.module]);
   if (!same(order(before), order(after))) changes.push({ kind: "order" });
+
+  const free = draft.freeId && draft.freeId !== live.freeId ? kept.has(draft.freeId) : false;
+  if (free)
+    changes.push({
+      kind: "free_lesson",
+      from: before.find((i) => i.id === live.freeId)?.title ?? null,
+      title: after.find((i) => i.id === draft.freeId)!.title,
+    });
 
   const filesOf = (v: Version, id: string) =>
     v.modules.flatMap((m) => m.steps).find((s) => s.id === id)?.files ?? [];

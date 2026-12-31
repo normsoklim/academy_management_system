@@ -8,8 +8,8 @@ import { useSession } from "@/lib/auth/session";
 import { features } from "@/lib/features";
 
 import type { SettingsResponse } from "./api";
-import { MembershipPrice } from "./MembershipPrice";
 import { CARD, Field, Notice, SaveButton, useCardForm } from "./parts";
+import { PlanPrice } from "./PlanPrice";
 import { pricingSchema, type Settings } from "./schema";
 
 export function PricingTab({
@@ -43,10 +43,18 @@ export function PricingTab({
           <h2 className="text-lg/[normal] font-bold">{t("membership")}</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {features.membership && user && can(user.role, "memberships.manage") ? (
-              <MembershipPrice />
+              <PlanPrice kind="membership" />
             ) : null}
             {input("memberPercent", t("memberDiscount"))}
           </div>
+          {features.lms && user && can(user.role, "online.sale") ? (
+            <>
+              <h2 className="mt-6 text-lg/[normal] font-bold">{t("learningPass")}</h2>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <PlanPrice kind="learningPass" />
+              </div>
+            </>
+          ) : null}
           <h2 className="mt-6 text-lg/[normal] font-bold">{t("earlyBird")}</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {input("earlyBirdPercent", t("discount"))}

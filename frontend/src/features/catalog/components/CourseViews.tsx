@@ -56,7 +56,8 @@ export function CourseCard({ course }: { course: Course }) {
         </p>
         <h3 className="mt-2 text-lg leading-snug font-semibold">{course.title}</h3>
         <ul className="mt-3.5 flex flex-col gap-1.5 text-[13px] text-foreground/80">
-          <li className="flex gap-2">
+          {/* Node and browsers put different spaces in dates: keep the text of the server. */}
+          <li className="flex gap-2" suppressHydrationWarning>
             <CalendarIcon aria-hidden="true" className="mt-0.5 size-[15px] shrink-0" />
             {text.date(course)} · {text.time(course)}
           </li>
@@ -105,7 +106,7 @@ export function CourseRow({ course }: { course: Course }) {
         <p className="mt-1 text-xs font-bold tracking-[0.08em] uppercase">
           {format.dateTime(start, { month: "short", year: "numeric" })}
         </p>
-        <p className="mt-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 text-[11px] text-muted-foreground" suppressHydrationWarning>
           {format.dateTime(start, { hour: "numeric", minute: "2-digit" })}
         </p>
       </div>

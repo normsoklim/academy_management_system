@@ -94,7 +94,7 @@ test("a student compares the learning pass, and a pass holder is not asked to bu
     page.getByText(/^Payment is due\. Access ends \d{1,2} \w{3,4} \d{4}\.$/),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Renew the pass" })).toBeVisible();
-  await expect(page.getByRole("row", { name: /^You pay/ })).toContainText("$10 every month");
+  await expect(page.getByRole("row", { name: /^You pay/ })).toContainText("$12 every month");
   await expect(get).toHaveCount(0);
 });
 

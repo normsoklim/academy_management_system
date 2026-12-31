@@ -13,11 +13,11 @@ import type { Course } from "../data";
 
 export type Updates = Partial<Record<string, CourseUpdate>>;
 const UpdatesContext = createContext<Updates>({});
-/** The whole catalog as the API offers it now; null until every page has loaded. */
-const OfferedContext = createContext<Updates | null>(null);
+/** For a list that loads its own courses. Everything else uses `CoursePrices`. */
+export const UpdatesProvider = UpdatesContext;
 
 // Batches first, so a course's own answer wins over its entry in another course's list.
-const byCode = (courses: CourseUpdate[]) =>
+export const byCode = (courses: CourseUpdate[]) =>
   Object.fromEntries(
     [...courses.flatMap((c) => c.batches ?? []), ...courses].map((c) => [c.code, c]),
   ) as Updates;
@@ -48,19 +48,15 @@ export function CoursePrices({
 }) {
   const { status } = useSession();
   const [updates, setUpdates] = useState<Updates>({});
-  const [offered, setOffered] = useState<Updates | null>(null);
 
   useEffect(() => {
-    const wanted =
-      features.membership || features.promotions || features.trainerPortal || features.lms;
+    const wanted = features.membership || features.promotions || features.trainerPortal;
     // Wait for the session: it renews an expired sign-in, and without it a member looks like a guest.
     if (!wanted || !path || status === "loading") return;
     let active = true;
     loadUpdates(path, allPages).then(
       (list) => {
-        if (!active) return;
-        setUpdates((old) => ({ ...old, ...list }));
-        if (allPages) setOffered(list);
+        if (active) setUpdates((old) => ({ ...old, ...list }));
       },
       () => undefined, // What the page was built with stays; the API checks again at checkout.
     );
@@ -69,20 +65,7 @@ export function CoursePrices({
     };
   }, [path, allPages, status]);
 
-  return (
-    <UpdatesContext value={updates}>
-      <OfferedContext value={offered}>{children}</OfferedContext>
-    </UpdatesContext>
-  );
-}
-
-/**
- * A list item of an online course, gone once the API no longer offers it (unpublished, D59).
- * It stays while loading and after an error. Needs `CoursePrices` with `allPages`.
- */
-export function OfferedItem({ code, children }: { code: string; children: ReactNode }) {
-  const offered = useContext(OfferedContext);
-  return offered && !offered[code] ? null : <li>{children}</li>;
+  return <UpdatesContext value={updates}>{children}</UpdatesContext>;
 }
 
 export const useCourseUpdates = () => useContext(UpdatesContext);
@@ -109,6 +92,9 @@ export function useLiveCourse<T extends Parameters<typeof withLive>[0]>(course: 
   return withLive(course, useCourseUpdates());
 }
 
+/** "$24", and "$35.50" when there are cents. */
+const feeText = (fee: number) => (Number.isInteger(fee) ? `$${fee}` : formatCents(fee * 100));
+
 // P2.2-09: the price the API gives this visitor, with the normal one crossed out when it is lower.
 export function CoursePrice({
   course,
@@ -124,7 +110,7 @@ export function CoursePrice({
   const price = useCourseUpdates()[course.code];
   // Seats alone can bring an entry here, so prices need one of their own flags.
   if (!(features.membership || features.promotions) || price?.priceCents === undefined)
-    return <strong className={className}>${course.fee}</strong>;
+    return <strong className={className}>{feeText(course.fee)}</strong>;
 
   const { priceCents, memberPriceCents = null, yourPriceCents = priceCents, promotion } = price;
   const promoPrice = promotion?.priceCents === yourPriceCents;
@@ -146,7 +132,7 @@ export function CoursePrice({
   }
   return (
     <span className="block">
-      <strong className={className}>${course.fee}</strong>
+      <strong className={className}>{feeText(course.fee)}</strong>
       {features.membership && memberPriceCents !== null && memberPriceCents < priceCents ? (
         <span className="block text-xs text-muted-foreground">
           {t("memberHint", { price: formatCents(memberPriceCents) })}

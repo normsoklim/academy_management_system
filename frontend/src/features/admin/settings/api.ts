@@ -9,16 +9,20 @@ export type SettingsResponse = {
   updatedBy: Person | null;
 };
 export type PlanPrice = { priceCents: number; effectiveFrom: string; createdBy: Person };
-export type MembershipPlanResponse = {
+export type PlanResponse = {
   plan: { name: string; interval: "month"; prices: PlanPrice[] };
 };
 
 export const getSettings = () => apiFetch<SettingsResponse>("/settings");
 export const updateSettings = (input: Partial<Settings>) =>
   apiFetch<SettingsResponse>("/settings", { method: "PATCH", body: JSON.stringify(input) });
-export const getMembershipPlan = () => apiFetch<MembershipPlanResponse>("/subscription-plans");
-export const addPlanPrice = (input: PlanPriceInput) =>
-  apiFetch<MembershipPlanResponse>("/subscription-plans/prices", {
+
+/** What is sold by the month, with a price that applies from a date. */
+export type Plan = "membership" | "learningPass";
+const PLAN_PATH = { membership: "/subscription-plans", learningPass: "/learning-pass-plan" };
+export const getPlan = (plan: Plan) => apiFetch<PlanResponse>(PLAN_PATH[plan]);
+export const addPlanPrice = (plan: Plan, input: PlanPriceInput) =>
+  apiFetch<PlanResponse>(`${PLAN_PATH[plan]}/prices`, {
     method: "POST",
     body: JSON.stringify(input),
   });

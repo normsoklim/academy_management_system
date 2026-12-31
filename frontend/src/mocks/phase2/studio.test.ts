@@ -7,6 +7,7 @@ import type {
   StudioCourse,
   StudioCourseDetail,
 } from "@/features/admin/online-courses/api";
+import { freeLesson } from "@/features/admin/online-courses/editor/draft";
 import type { OnlineCourse, OnlineLesson, OnlineQuiz } from "@/features/learning/api";
 
 import { auditStore } from "./store";
@@ -34,6 +35,7 @@ const draftOf = (c: StudioCourseDetail): CourseDraft => ({
   })),
   quizzes: c.quizzes,
   rules: c.rules,
+  freeLessonId: freeLesson(c)?.id ?? null,
 });
 const put = (path: string, draft: CourseDraft, as: "trainer" | "admin" = "trainer") =>
   callApi<Answer>(as, "PUT", `${path}/draft`, draft);
@@ -301,6 +303,60 @@ describe("course studio mocks", () => {
     expect(await seen()).toEqual([]);
   });
 
+  it("opens another lesson for free once the choice is approved, and then lets go of the old one", async () => {
+    const newcomer = { cookie: "aa_access=1; aa_refresh=empty%40example.com" };
+    const states = async () =>
+      (
+        await callApi<OnlineCourse>(
+          "student",
+          "GET",
+          "/me/online-courses/LAW2601-201",
+          undefined,
+          newcomer,
+        )
+      ).body.syllabus
+        .flatMap((m) => m.steps)
+        .filter((s) => s.state === "free");
+    const lesson = (id: string) =>
+      callApi(
+        "student",
+        "GET",
+        `/me/online-courses/LAW2601-201/lessons/${id}`,
+        undefined,
+        newcomer,
+      );
+    const [old, next] = (await get(LAW)).modules[0]!.steps;
+    const draft = draftOf(await get(LAW));
+    // Not a quiz, not a made-up step, and never none.
+    for (const freeLessonId of ["quiz-contract-basics", "made-up", null])
+      expect((await put(LAW, { ...draft, freeLessonId }, "admin")).body.errors).toEqual({
+        freeLessonId: "freeInvalid",
+      });
+
+    const saved = (await put(LAW, { ...draft, freeLessonId: next!.id }, "admin")).body.course;
+    expect(freeLesson(saved)!.id).toBe(next!.id);
+    expect((await states()).map((s) => s.id)).toEqual([old!.id]);
+    expect((await lesson(next!.id)).status).toBe(403);
+
+    // Now the old one can go.
+    const without = draftOf(saved);
+    without.modules[0]!.steps = without.modules[0]!.steps.filter((s) => s.id !== old!.id);
+    const { version } = (await put(LAW, without, "admin")).body.course;
+    await submit(LAW, version);
+    const { courses } = (
+      await callApi<{ courses: ListedCourse[] }>("admin", "GET", "/online-courses")
+    ).body;
+    expect(courses.find((c) => c.code === "LAW2601-201")!.changes).toContainEqual({
+      kind: "free_lesson",
+      from: old!.title,
+      title: next!.title,
+    });
+    await callApi("admin", "POST", `${LAW}/review`, { version, decision: "approve" });
+    expect((await states()).map((s) => s.id)).toEqual([next!.id]);
+    expect((await lesson(next!.id)).status).toBe(200);
+    expect(freeLesson(await get(LAW))!.id).toBe(next!.id);
+  });
+
   it("works out the results from the step numbers", async () => {
     const { body } = await callApi<{ results: CourseResults }>("trainer", "GET", `${AI}/results`);
     expect(body.results).toMatchObject({
@@ -430,9 +486,9 @@ describe("course studio mocks", () => {
       const without = structuredClone(draft);
       without.modules.forEach((m) => (m.steps = m.steps.filter((s) => s.id !== id)));
       delete without.quizzes[id];
-      expect((await put(LAW, without, "admin")).body.errors).toMatchObject({
-        modules: "stepsInvalid",
-      });
+      expect((await put(LAW, without, "admin")).body.errors).toMatchObject(
+        id === free!.id ? { freeLessonId: "freeInvalid" } : { modules: "stepsInvalid" },
+      );
     }
     const lost = structuredClone(draft);
     delete lost.quizzes["new-q"];

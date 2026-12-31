@@ -21,6 +21,8 @@ import type { DraftStep } from "../api";
 import {
   addModule,
   addQuiz,
+  chooseFree,
+  freeLesson,
   moduleIssues,
   moveStep,
   removeStep,
@@ -89,6 +91,9 @@ export function LessonsTab({
   const processing = draft.modules
     .flatMap((m) => m.steps)
     .filter((s) => s.video?.status === "processing");
+
+  const lessons = draft.modules.flatMap((m) => m.steps).filter((s) => s.kind === "lesson");
+  const free = freeLesson(draft);
 
   const filesLesson = draft.modules.flatMap((m) => m.steps).find((s) => s.id === filesOf);
   const filesButtonOf = (step: DraftStep) =>
@@ -286,6 +291,11 @@ export function LessonsTab({
                               percent: state.key === "processing" ? state.percent : 0,
                             })}
                           </span>
+                          {step.free ? (
+                            <span className="rounded-full bg-admin-soft px-2.5 py-0.5 text-[12px] font-bold">
+                              {t("free.tag")}
+                            </span>
+                          ) : null}
                           <span className="ml-auto text-right text-sm text-admin-muted">
                             {step.kind === "quiz"
                               ? draft.quizzes[step.id]?.length
@@ -336,7 +346,37 @@ export function LessonsTab({
       </section>
 
       <aside className={cn(ADMIN_PANEL, "min-w-0 rounded-[20px] p-6")}>
-        <h2 className="text-lg font-bold">{t("video.title")}</h2>
+        <h2 className="text-lg font-bold">{t("free.title")}</h2>
+        {readOnly || !lessons.length ? (
+          <p className="mt-2 text-sm break-words text-admin-muted">
+            {free ? nameOf(free) : t(lessons.length ? "free.automatic" : "free.none")}
+          </p>
+        ) : (
+          <FormField
+            id="free-lesson"
+            label={t("free.label")}
+            hint={t("free.hint")}
+            className="mt-3 mb-6"
+          >
+            <select
+              id="free-lesson"
+              className={cn(controlClass, "h-[50px]")}
+              value={free?.id ?? ""}
+              onChange={(e) =>
+                onChange({ ...draft, modules: chooseFree(draft.modules, e.target.value) })
+              }
+            >
+              {/* Only a new course has no choice yet. */}
+              {free ? null : <option value="">{t("free.automatic")}</option>}
+              {lessons.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {nameOf(s)}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
+        <h2 className="mt-6 text-lg font-bold">{t("video.title")}</h2>
         {readOnly ? (
           <p className="mt-2 text-sm text-admin-muted">{t("video.readOnly")}</p>
         ) : (

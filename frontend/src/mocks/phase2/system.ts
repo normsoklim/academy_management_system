@@ -1,6 +1,6 @@
 import { delay, http, HttpResponse, type RequestHandler } from "msw";
 
-import type { MembershipPlanResponse, SettingsResponse } from "@/features/admin/settings/api";
+import type { PlanResponse, SettingsResponse } from "@/features/admin/settings/api";
 import { phnomPenhDay, planPriceSchema, settingsSchema } from "@/features/admin/settings/schema";
 import type { PublicPlan } from "@/features/membership/api";
 import { AUDIT_OBJECT_TYPES, type AuditEntry } from "@/lib/api/phase2";
@@ -55,7 +55,7 @@ const SETTINGS_SEED: SettingsResponse = {
 };
 
 const ADMIN = { id: "usr-2026-00001", name: "SOK Malis" };
-const PLAN_SEED: MembershipPlanResponse["plan"] = {
+const PLAN_SEED: PlanResponse["plan"] = {
   name: "A&A Membership",
   interval: "month",
   prices: [
@@ -67,17 +67,28 @@ const PLAN_SEED: MembershipPlanResponse["plan"] = {
 
 const settingsStore = mockStore("system-settings", SETTINGS_SEED);
 const planStore = mockStore("membership-plan", PLAN_SEED);
+const passStore = mockStore<PlanResponse["plan"]>("learning-pass-plan", {
+  name: "Learning pass",
+  interval: "month",
+  prices: [{ priceCents: 1200, effectiveFrom: "2026-03-01", createdBy: ADMIN }],
+});
 
 /** For the pricing mocks, so what is saved here is what they charge. */
 export const readSettings = async () => (await settingsStore.read()).settings;
 
+/** The newest price that has started. */
+const priceToday = ({ prices }: PlanResponse["plan"]) =>
+  prices
+    .filter((p) => p.effectiveFrom <= phnomPenhDay())
+    .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
+
+/** What a month of the learning pass costs today; null before the first price starts. */
+export const passPriceCents = async () => priceToday(await passStore.read())?.priceCents ?? null;
+
 /** The plan as the public sees it today; null before the first price starts. */
 export async function publicPlan(): Promise<PublicPlan | null> {
   const [plan, settings] = await Promise.all([planStore.read(), readSettings()]);
-  const today = phnomPenhDay();
-  const price = plan.prices
-    .filter((p) => p.effectiveFrom <= today)
-    .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
+  const price = priceToday(plan);
   if (!price) return null;
   return {
     name: plan.name,
@@ -116,6 +127,35 @@ function matches(entry: AuditEntry, params: URLSearchParams) {
     (!to || day <= to)
   );
 }
+
+/** Adds a price from a date, or replaces the one of that date. */
+const setPrice = (
+  path: string,
+  permission: "memberships.manage" | "online.sale",
+  store: typeof planStore,
+  objectType: "plan_price" | "pass_price",
+) =>
+  http.post(path, async ({ cookies, request }) => {
+    const me = await requirePermission(cookies, permission);
+    if (me instanceof Response) return me;
+    const parsed = planPriceSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return errorsOf(parsed.error.issues);
+    const plan = await store.read();
+    const { priceCents, effectiveFrom } = parsed.data;
+    const replaced = plan.prices.find((p) => p.effectiveFrom === effectiveFrom);
+    const prices = [
+      { priceCents, effectiveFrom, createdBy: person(me) },
+      ...plan.prices.filter((p) => p !== replaced),
+    ].sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom));
+    await store.write({ ...plan, prices });
+    await recordAudit(me, {
+      action: `${objectType}.set`,
+      objectType,
+      objectId: effectiveFrom,
+      changes: [{ field: "priceCents", from: replaced?.priceCents ?? null, to: priceCents }],
+    });
+    return HttpResponse.json({ plan: { ...plan, prices } }, { status: 201 });
+  });
 
 export const systemHandlers: RequestHandler[] = [
   http.get("/api/v1/settings", async ({ cookies }) => {
@@ -169,27 +209,16 @@ export const systemHandlers: RequestHandler[] = [
     return HttpResponse.json({ plan: await publicPlan() });
   }),
 
-  http.post("/api/v1/subscription-plans/prices", async ({ cookies, request }) => {
-    const me = await requirePermission(cookies, "memberships.manage");
+  setPrice("/api/v1/subscription-plans/prices", "memberships.manage", planStore, "plan_price"),
+
+  http.get("/api/v1/learning-pass-plan", async ({ cookies }) => {
+    await delay(300);
+    const me = await requirePermission(cookies, "online.sale");
     if (me instanceof Response) return me;
-    const parsed = planPriceSchema.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) return errorsOf(parsed.error.issues);
-    const plan = await planStore.read();
-    const { priceCents, effectiveFrom } = parsed.data;
-    const replaced = plan.prices.find((p) => p.effectiveFrom === effectiveFrom);
-    const prices = [
-      { priceCents, effectiveFrom, createdBy: person(me) },
-      ...plan.prices.filter((p) => p !== replaced),
-    ].sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom));
-    await planStore.write({ ...plan, prices });
-    await recordAudit(me, {
-      action: "plan_price.set",
-      objectType: "plan_price",
-      objectId: effectiveFrom,
-      changes: [{ field: "priceCents", from: replaced?.priceCents ?? null, to: priceCents }],
-    });
-    return HttpResponse.json({ plan: { ...plan, prices } }, { status: 201 });
+    return HttpResponse.json({ plan: await passStore.read() });
   }),
+
+  setPrice("/api/v1/learning-pass-plan/prices", "online.sale", passStore, "pass_price"),
 
   http.get("/api/v1/audit-logs", async ({ cookies, request }) => {
     await delay(300);

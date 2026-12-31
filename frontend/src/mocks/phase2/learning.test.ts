@@ -93,11 +93,11 @@ it.each(ACCOUNTS)("tells %s the same in the library as on My learning", async (n
     });
 });
 
-it("gives a pass its own renewal price, apart from the offer", async () => {
+it("gives a renewal price only to a pass in its grace days", async () => {
   const library = async (name: string) => get<Library>("/me/online-courses", name);
   expect((await library("student")).pass).toMatchObject({ renewalPriceCents: null });
   expect(await library("gracepass")).toMatchObject({
-    pass: { status: "grace", renewalPriceCents: 1000 },
+    pass: { status: "grace", renewalPriceCents: 1200 },
     passOffer: { priceCents: 1200 },
   });
   expect(await library("nopasssale")).toMatchObject({ pass: null, passOffer: null });

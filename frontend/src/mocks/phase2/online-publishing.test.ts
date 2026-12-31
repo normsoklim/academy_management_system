@@ -1,13 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ListedCourse, StudioCourseDetail } from "@/features/admin/online-courses/api";
+import { freeLesson } from "@/features/admin/online-courses/editor/draft";
 import type { Library, OnlineCourse } from "@/features/learning/api";
+
+import type { VideoCourse } from "@/features/learning/data";
+import type { CatalogPage } from "@/lib/api/client";
 
 import { readCourses, writeCourses } from "../courses-store";
 import { reservedCodes } from "./published";
 import { auditStore } from "./store";
 import { callApi, stubStores } from "./test-api";
 
+// The catalog formats are read when the module loads.
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_FEATURE_LMS = "enabled";
+});
 // Each call waits for the mock delay.
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -85,6 +93,7 @@ async function approve(code: string) {
           ],
     },
     rules: course.rules,
+    freeLessonId: freeLesson(course)?.id ?? null,
   });
   expect(saved.body.errors).toBeUndefined();
   const { version } = saved.body.course;
@@ -182,6 +191,7 @@ describe("a new online course", () => {
       ],
       quizzes: course.quizzes,
       rules: course.rules,
+      freeLessonId: freeLesson(course)!.id,
     });
     expect(moved.status).toBe(200);
     vi.setSystemTime(Date.now() + 20_000);
@@ -198,6 +208,54 @@ describe("a new online course", () => {
       note: "Ready",
     });
     expect(sent.body.code).toBe("not_ready");
+  });
+});
+
+describe("the public catalog", () => {
+  const list = async (query = "") =>
+    (await callApi<CatalogPage>(null, "GET", `/courses?format=online_video${query}`)).body;
+  const codes = async (query = "") => (await list(query)).courses.map((c) => c.code);
+
+  it("shows a new course once it is approved, without its answers", async () => {
+    const { code } = (await create()).body.course;
+    expect(await codes()).not.toContain(code);
+    await approve(code);
+    const page = await list();
+    expect(page).toMatchObject({ total: 7, categoryCounts: { LAW: 2 } });
+    const card = page.courses.find((c) => c.code === code) as unknown as VideoCourse;
+    expect(card).toMatchObject({
+      title: input.title,
+      fee: 49,
+      priceCents: 4900,
+      lessons: 1,
+      durationSeconds: 480,
+      createdAt: "2026-12-28",
+    });
+    expect(JSON.stringify(page)).not.toMatch(/quizzes|Who signs|right|syllabus/);
+    expect((await codes("&sort=newest"))[0]).toBe(code);
+  });
+
+  it("leaves an unpublished course out of the count, and pages the rest", async () => {
+    const all = async () => (await callApi<CatalogPage>(null, "GET", "/courses")).body;
+    const before = await all();
+    await change("LAW2601-201", "unpublish");
+    const after = await all();
+    expect(after.total).toBe(before.total - 1);
+    expect(after.courses).toHaveLength(before.courses.length);
+    expect(after.categoryCounts?.LAW).toBe(before.categoryCounts!.LAW! - 1);
+    expect(await list("&category=LAW")).toMatchObject({ total: 0, courses: [] });
+  });
+
+  it("filters and sorts by the price saved last", async () => {
+    const [first] = await codes("&sort=fee");
+    await callApi("admin", "PUT", `/online-courses/${first}/sale`, {
+      priceCents: 99_950,
+      accessPeriod: { count: 6, unit: "month" },
+      passEligible: true,
+    });
+    expect((await codes("&sort=fee")).at(-1)).toBe(first);
+    expect(await codes("&minFee=900")).toEqual([first]);
+    expect(await codes("&maxFee=900")).not.toContain(first);
   });
 });
 

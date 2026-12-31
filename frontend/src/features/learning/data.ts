@@ -22,6 +22,8 @@ export type CatalogCourse = Pick<
   | "accessPeriod"
 > & {
   syllabus: { title: string; steps: Step[] }[];
+  /** YYYY-MM-DD. Only courses made by the Administrator have it. */
+  createdAt?: string;
 };
 
 const lesson = (title: string, minutes: number, seconds = 0): Step => ({
@@ -303,7 +305,7 @@ export const catalog: CatalogCourse[] = [
 ];
 
 /** What the public catalog shows of an online course. */
-export type VideoCourse = Omit<CatalogCourse, "syllabus" | "priceCents"> & {
+export type VideoCourse = Omit<CatalogCourse, "syllabus" | "priceCents" | "createdAt"> & {
   mode: "online_video";
   /** USD, as `fee` of the scheduled courses. */
   fee: number;
@@ -312,14 +314,27 @@ export type VideoCourse = Omit<CatalogCourse, "syllabus" | "priceCents"> & {
   createdAt: string;
 };
 
-export const videoCourses: VideoCourse[] = catalog.map(({ syllabus, priceCents, ...course }) => {
-  const lessons = syllabus.flatMap((m) => m.steps).filter((s) => s.kind === "lesson");
+/** Field by field: the mocks pass a course that also holds the right answers of its quizzes. */
+export function videoOf(course: CatalogCourse): VideoCourse {
+  const lessons = course.syllabus.flatMap((m) => m.steps).filter((s) => s.kind === "lesson");
   return {
-    ...course,
+    code: course.code,
+    title: course.title,
+    category: course.category,
+    trainer: course.trainer,
+    passEligible: course.passEligible,
+    description: course.description,
+    level: course.level,
+    language: course.language,
+    captions: course.captions,
+    materials: course.materials,
+    accessPeriod: course.accessPeriod,
     mode: "online_video",
-    fee: priceCents / 100,
+    fee: course.priceCents / 100,
     lessons: lessons.length,
     durationSeconds: lessons.reduce((sum, s) => sum + s.durationSeconds, 0),
-    createdAt: "2026-11-15",
+    createdAt: course.createdAt ?? "2026-11-15",
   };
-});
+}
+
+export const videoCourses = catalog.map(videoOf);

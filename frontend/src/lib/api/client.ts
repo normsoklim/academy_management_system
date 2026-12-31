@@ -125,6 +125,21 @@ export const getFeaturedCourses = () =>
   apiFetch<unknown>("/courses").then((body) => ({
     courses: listField<FeaturedCourse>(body, "courses"),
   }));
+/** One page of the public catalog. An online course comes with everything its card shows. */
+export type CatalogPage = {
+  courses: (CourseUpdate & { mode?: string })[];
+  total: number;
+  page: number;
+  totalPages: number;
+  /** An API without the online courses may leave it out. */
+  categoryCounts?: Partial<Record<CourseCategory, number>>;
+};
+/** `path` is `/courses` with the catalog filters. */
+export const getCatalogPage = (path: string) =>
+  apiFetch<CatalogPage>(path).then((body) => ({
+    ...body,
+    courses: listField<CatalogPage["courses"][number]>(body, "courses"),
+  }));
 /** `path` is `/courses` with catalog filters, or `/courses/:code`. */
 export const getCourseUpdates = (path: string) =>
   apiFetch<{ courses: CourseUpdate[]; totalPages: number } | { course: CourseUpdate }>(path).then(

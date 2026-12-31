@@ -122,10 +122,12 @@ async function summary(me: Me, stored: StoredCourse) {
   };
 }
 
+/** The free lesson of the draft: the one chosen in it, else the published one. */
+const draftFreeId = async (stored: StoredCourse) => stored.freeId ?? (await freeIdOf(stored.code));
+
 async function detail(me: Me, stored: StoredCourse): Promise<StudioCourseDetail> {
   const course = (await courseOf(stored.code))!;
-  const freeId = await freeIdOf(stored.code);
-  const steps = stored.modules.flatMap((m) => m.steps);
+  const freeId = await draftFreeId(stored);
   return {
     ...(await summary(me, stored)),
     modules: stored.modules.map((m) => ({
@@ -135,12 +137,7 @@ async function detail(me: Me, stored: StoredCourse): Promise<StudioCourseDetail>
     quizzes: stored.quizzes,
     rules: stored.rules,
     captions: course.captions,
-    sale: {
-      ...(await saleOf(stored.code)),
-      freePreview:
-        // A new course: its first lesson, once it is approved.
-        steps.find((s) => (freeId ? s.id === freeId : s.kind === "lesson"))?.title ?? null,
-    },
+    sale: await saleOf(stored.code),
     canEditSale: can(me.role, "online.sale"),
   };
 }
@@ -204,6 +201,7 @@ const draftBody = z.object({
     quizMinutes: z.union([z.literal(10), z.literal(20), z.literal(30), z.null()]),
     approveCertificates: z.boolean(),
   }),
+  freeLessonId: id.nullable(),
 });
 
 const textKey = (value: string, max: number, field: "title" | "text" | "option") =>
@@ -213,6 +211,7 @@ const unique = (values: string[]) => new Set(values).size === values.length;
 function draftErrors(
   course: StoredCourse,
   draft: z.infer<typeof draftBody>,
+  /** The free lesson before this save. */
   freeId: string | null,
 ) {
   const errors: Record<string, string> = {};
@@ -227,8 +226,8 @@ function draftErrors(
   const known = new Set(course.modules.map((m) => m.id));
   if (!unique(ids) || ids.some((i) => !i.startsWith("new-") && !known.has(i)))
     add("modules", "modulesInvalid");
-  // Lessons and quizzes may be left out, which removes them, but not the final quiz or the free one.
-  const must = steps.filter((s) => s.final || s.id === freeId);
+  // Lessons and quizzes may be left out, which removes them, but not the final quiz.
+  const must = steps.filter((s) => s.final);
   if (
     !unique(sent) ||
     sent.some((s) => !isNew(s) && !steps.some((old) => old.id === s)) ||
@@ -236,6 +235,10 @@ function draftErrors(
   )
     add("modules", "stepsInvalid");
   else if (sent.at(-1) !== steps.find((s) => s.final)?.id) add("modules", "finalNotLast");
+  // The free lesson stays in the course, and once there is one there always is.
+  const free = steps.find((s) => s.id === draft.freeLessonId);
+  if (draft.freeLessonId ? free?.kind !== "lesson" || !sent.includes(free.id) : freeId)
+    add("freeLessonId", "freeInvalid");
   draft.modules.forEach((m, i) => add(`modules.${i}.title`, textKey(m.title, 120, "title")));
   draft.modules.forEach((m, i) =>
     m.steps.forEach((s, j) => {
@@ -465,6 +468,7 @@ export const studioHandlers: RequestHandler[] = [
         captions: [],
         materials: null,
         syllabus: [],
+        createdAt: cambodiaDay(new Date().toISOString()),
       };
       await addCourse(course);
       const stored = firstDraft(code);
@@ -494,7 +498,15 @@ export const studioHandlers: RequestHandler[] = [
       const live = (await publishedVersion(c.code)) ??
         // A new course: everything in it is added.
         originals.find((o) => o.code === c.code) ?? { ...c, modules: [], quizzes: {} };
-      return { ...listed, changes: changesBetween(withRules(live), c) };
+      const lessons = c.modules.flatMap((m) => m.steps).filter((s) => s.kind === "lesson");
+      return {
+        ...listed,
+        changes: changesBetween(
+          { ...withRules(live), freeId: await freeIdOf(c.code) },
+          // As `publish` does: without a choice a new course opens its first lesson.
+          { ...c, freeId: (await draftFreeId(c)) ?? lessons[0]?.id },
+        ),
+      };
     });
     return HttpResponse.json({ courses: await Promise.all(courses) });
   }),
@@ -522,11 +534,11 @@ export const studioHandlers: RequestHandler[] = [
       const parsed = draftBody.safeParse(body);
       if (!parsed.success)
         return fieldErrors({ [String(parsed.error.issues[0]!.path[0] ?? "body")]: "invalid" });
-      const errors = draftErrors(course, parsed.data, await freeIdOf(course.code));
+      const errors = draftErrors(course, parsed.data, await draftFreeId(course));
       if (Object.keys(errors).length) return fieldErrors(errors);
 
       const steps = new Map(course.modules.flatMap((m) => m.steps).map((s) => [s.id, s]));
-      const { modules, quizzes, rules } = parsed.data;
+      const { modules, quizzes, rules, freeLessonId } = parsed.data;
       const ids = new Map(
         Object.keys(quizzes).map((q) => [
           q,
@@ -561,6 +573,7 @@ export const studioHandlers: RequestHandler[] = [
           Object.entries(quizzes).map(([q, questions]) => [ids.get(q)!, questions]),
         ),
         rules,
+        freeId: freeLessonId ?? undefined,
       });
     }),
   ),
@@ -753,6 +766,7 @@ export const studioHandlers: RequestHandler[] = [
           modules: (await detail(me, course)).modules,
           quizzes: course.quizzes,
           rules: course.rules,
+          freeId: course.freeId,
         });
       const response = await save(me, all, {
         ...course,

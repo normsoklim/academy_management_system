@@ -4,6 +4,7 @@ import type { DraftStep, StudioCourseDetail } from "../api";
 import {
   addModule,
   addQuiz,
+  chooseFree,
   fromCourse,
   isDirty,
   moduleIssues,
@@ -73,6 +74,14 @@ describe("course draft", () => {
     const [, added] = addModule(draft.modules, "new-1");
     expect(moduleIssues(added!, {})).toBe(2);
     expect(moduleIssues(draft.modules[0]!, draft.quizzes)).toBe(0);
+  });
+
+  it("has one free lesson, and choosing another is an unsaved change", () => {
+    const start = { ...fromCourse(course), modules: chooseFree(course.modules, "s1") };
+    const next = { ...start, modules: chooseFree(start.modules, "s2") };
+    expect(toRequest(fromCourse(course), 3).freeLessonId).toBeNull();
+    expect(toRequest(next, 3).freeLessonId).toBe("s2");
+    expect(isDirty(next, { ...course, modules: start.modules })).toBe(true);
   });
 
   it("adds and removes a quiz and keeps the final quiz last", () => {

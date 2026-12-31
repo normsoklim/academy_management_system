@@ -48,7 +48,10 @@ export type DraftStep = {
   durationSeconds: number;
   /** The last quiz of the course. It stays the last step. */
   final: boolean;
-  /** The free preview lesson. Like the final quiz, it cannot be removed. A new course has none yet. */
+  /**
+   * The free preview lesson of this draft. It cannot be removed: choose another one first. None in a
+   * new course until someone chooses; its first lesson then counts at the approval (D60).
+   */
   free: boolean;
   /** Null for a quiz. */
   video: { status: "ready" | "processing" | "failed"; percent: number } | null;
@@ -78,6 +81,8 @@ export type CourseChange =
   /** Another answer counts as right now. Comes on top of `question` when the text changed too. */
   | { kind: "right_answer"; quiz: string; text: string; from: string[]; to: string[] }
   | { kind: "question_order"; quiz: string }
+  /** Another lesson opens without paying. `from` is null for a course that was never published. */
+  | { kind: "free_lesson"; from: string | null; title: string }
   | { kind: "file"; change: "added" | "removed"; lesson: string; title: string }
   /** Languages this lesson has no captions for, though learners have them now or were promised them. */
   | { kind: "captions_missing"; title: string; languages: DraftStep["missingCaptions"] }
@@ -94,7 +99,7 @@ export type StudioCourseDetail = StudioCourse & {
   /** Languages the course promises captions in. */
   captions: OnlineCourse["captions"];
   /** Not part of the draft: a change counts at once, without a review. */
-  sale: CourseSale & { freePreview: string | null };
+  sale: CourseSale;
   /** Only an Administrator. */
   canEditSale: boolean;
 };
@@ -112,6 +117,8 @@ export type CourseDraft = {
   }[];
   quizzes: StudioCourseDetail["quizzes"];
   rules: CourseRules;
+  /** A lesson of `modules`. Null only while a new course has no choice yet. */
+  freeLessonId: string | null;
 };
 
 export type CourseResults = Pick<StudioCourse, "code" | "title" | "learners" | "finished"> & {

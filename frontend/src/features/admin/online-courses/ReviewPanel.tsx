@@ -39,6 +39,10 @@ function Change({ change: c }: { change: CourseChange }) {
       return t(c.kind, { from: "", ...c });
     case "order":
       return t("order");
+    case "free_lesson":
+      return c.from === null
+        ? t("freeLessonNew", { title: c.title })
+        : t("freeLesson", { title: c.title, from: c.from });
     case "question":
       return t(
         (

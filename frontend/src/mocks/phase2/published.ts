@@ -7,11 +7,10 @@ import { questionsOf, type AnsweredQuestion } from "./quiz-questions";
 import { mockStore } from "./store";
 
 // The version learners see: the catalog until a change is approved, then the approved draft (D42).
-// shortcut: the public catalog still counts lessons and hours from the static data; the API will not.
 type Published = Pick<StudioCourseDetail, "modules" | "quizzes" | "rules"> & {
   /** Every watch rule approved so far, oldest first, and when it began. */
   watchRules: { from: number; percent: number }[];
-  /** The free lesson of a course made here, fixed by its first approved version. */
+  /** The free lesson. A version approved before it could be chosen may lack it. */
   freeId?: string;
 };
 
@@ -99,15 +98,15 @@ export async function publish(code: string, version: Omit<Published, "watchRules
     { from: Date.now(), percent: version.rules.watchedPercent },
   ];
   const freeId =
-    all[code]?.freeId ??
-    catalog.find((c) => c.code === code)?.syllabus[0]!.steps[0]!.id ??
+    version.freeId ??
+    (await freeIdOf(code)) ??
     version.modules.flatMap((m) => m.steps).find((s) => s.kind === "lesson")!.id;
   await publishedStore.write({ ...all, [code]: { ...version, watchRules, freeId } });
 }
 /** Null while a new course was never published. */
 export const freeIdOf = async (code: string) =>
-  catalog.find((c) => c.code === code)?.syllabus[0]!.steps[0]!.id ??
   (await publishedVersion(code))?.freeId ??
+  catalog.find((c) => c.code === code)?.syllabus[0]!.steps[0]!.id ??
   null;
 
 /**
@@ -142,7 +141,7 @@ function liveCourse(
   published: boolean,
 ): LiveCourse {
   const steps = course.syllabus.flatMap((m) => m.steps);
-  const freeId = steps[0]?.id ?? version!.freeId!;
+  const freeId = version?.freeId ?? steps[0]!.id;
   if (!version)
     return {
       ...course,

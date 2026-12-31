@@ -124,6 +124,8 @@ const rules: [endpoint: string, allowed: Caller[]][] = [
   ["GET /api/v1/settings", admin],
   ["PATCH /api/v1/settings", admin],
   ["POST /api/v1/subscription-plans/prices", admin],
+  ["GET /api/v1/learning-pass-plan", admin],
+  ["POST /api/v1/learning-pass-plan/prices", admin],
   ["GET /api/v1/audit-logs", admin],
 ];
 

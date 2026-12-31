@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { CheckoutOrder } from "@/features/checkout/api";
 import type { Library, MyLearning, OnlineCourse } from "@/features/learning/api";
+import { phnomPenhDay } from "@/features/admin/settings/schema";
 import type { AdminPaymentDetail } from "@/lib/api/phase2";
 
 import { callApi, stubStores } from "./test-api";
@@ -150,9 +151,13 @@ it("runs the pass for a month, then the grace days, then ends it", async () => {
   expect(await pass("empty")).toBeNull();
 });
 
-it("charges a renewal at the price of this student", async () => {
+it("charges a renewal at the price of the day", async () => {
+  await callApi("admin", "POST", "/learning-pass-plan/prices", {
+    priceCents: 1500,
+    effectiveFrom: phnomPenhDay(),
+  });
   const { payToken } = (await order("gracepass", PASS)).body;
-  expect((await look(payToken)).quote.totalCents).toBe(1000);
+  expect((await look(payToken)).quote.totalCents).toBe(1500);
 });
 
 it("gives a member the member price on a course, never on the pass", async () => {
@@ -274,3 +279,31 @@ it("keeps a free course closed after the Administrator removed it", async () => 
   expect(await course("nhem.dalin")).toMatchObject({ access: [], locked: "revoked" });
   expect((await order("nhem.dalin", `${TAX}/order`)).body.code).toBe("access_revoked");
 }, 20_000);
+
+it("sells the pass at the price the Administrator set, from the day it starts", async () => {
+  const set = (as: "admin" | "coordinator", priceCents: number, effectiveFrom: string) =>
+    callApi(as, "POST", "/learning-pass-plan/prices", { priceCents, effectiveFrom });
+  const day = (days: number) => phnomPenhDay(new Date(Date.now() + days * DAY));
+  const total = async (token: string) => (await look(token)).quote.totalCents;
+  expect((await set("coordinator", 1500, day(0))).status).toBe(403);
+  expect((await set("admin", 0, day(-1))).body.errors).toEqual({
+    priceCents: "priceInvalid",
+    effectiveFrom: "effectiveFromInvalid",
+  });
+
+  const unpaid = (await order("empty", PASS)).body.payToken;
+  expect((await set("admin", 1500, day(1))).status).toBe(201);
+  // Tomorrow's price does not count today.
+  expect((await order("empty", PASS)).body.payToken).toBe(unpaid);
+  wait(DAY);
+  const now = (await order("empty", PASS)).body.payToken;
+  expect(await total(now)).toBe(1500);
+  await pay(now);
+  wait(11_000);
+  expect((await look(now)).paymentStatus).toBe("paid");
+  // The next month costs what the pass costs on the day it is paid.
+  await set("admin", 1800, day(2));
+  expect(await pass("empty")).toMatchObject({ status: "active", renewalPriceCents: null });
+  wait(32 * DAY);
+  expect(await pass("empty")).toMatchObject({ status: "grace", renewalPriceCents: 1800 });
+});

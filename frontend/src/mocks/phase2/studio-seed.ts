@@ -18,6 +18,8 @@ export type StoredCourse = Pick<StudioCourse, "code" | "state" | "submitted" | "
   modules: { id: string; title: string; steps: StoredStep[] }[];
   quizzes: StudioCourseDetail["quizzes"];
   rules: CourseRules;
+  /** The free lesson someone chose in the draft. Without it the published one stays. */
+  freeId?: string;
 };
 
 export const numbers: Record<string, { learners: number; finished: number }> = {

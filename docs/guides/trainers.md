@@ -40,7 +40,7 @@ Learners keep seeing the old version until your change is approved. Choose **Sav
 1. On the **Lessons** tab, choose **Add module** and type the **Module name**.
 2. To add a lesson, use **Add a lesson video**: choose the **Video file** (MP4 or MOV, up to 4 GB), type the **Lesson title**, choose the **Module** and choose **Add video**. This saves your other changes too.
 3. Use the arrows to change the order inside a module. The final quiz stays last.
-4. To rename a lesson or quiz, type the new name in its box. To remove one, choose the bin next to it and confirm. After you save, you cannot bring it back. The free preview lesson and the final quiz cannot be removed.
+4. To rename a lesson or quiz, type the new name in its box. To remove one, choose the bin next to it and confirm. After you save, you cannot bring it back. The final quiz cannot be removed. To remove the free preview lesson, first choose another one under "Free lesson" and save. Learners see the new choice after the review.
 
 For now the lesson is created but the video file is not sent anywhere. You can remove a module once it is empty.
 

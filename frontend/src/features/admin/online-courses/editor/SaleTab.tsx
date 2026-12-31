@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { ADMIN_BTN_PRIMARY, ADMIN_PANEL } from "../../components/AdminPage";
 import { useLeaveGuard } from "../../components/useLeaveGuard";
 import { saveSale, type CourseSale, type StudioCourseDetail } from "../api";
+import { freeLesson } from "./draft";
 import { saleFormSchema } from "./schema";
 
 export function SaleTab({
@@ -25,8 +26,7 @@ export function SaleTab({
 }) {
   const t = useTranslations("Admin.courseEditor.sale");
   const { sale, canEditSale } = course;
-  const preview = course.modules.flatMap((m) => m.steps).find((s) => s.id === sale.freePreview);
-  const free = ["preview", preview?.title ?? sale.freePreview ?? t("none")] as const;
+  const free = ["preview", freeLesson(course)?.title ?? t("automatic")] as const;
   const rows = canEditSale
     ? [free]
     : [

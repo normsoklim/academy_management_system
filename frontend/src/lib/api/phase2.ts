@@ -40,12 +40,7 @@ export type QuoteLine = {
 };
 /** `code`: a discount code on a single online course, with the code itself in `promotionId`. */
 export type DiscountSource =
-  | "member"
-  | "early_bird"
-  | "fifty_off"
-  | "buy_one_get_one"
-  | "group"
-  | "code";
+  "member" | "early_bird" | "fifty_off" | "buy_one_get_one" | "group" | "code";
 export type QuoteDiscount = {
   source: DiscountSource;
   promotionId: string | null;
@@ -108,6 +103,7 @@ export const AUDIT_OBJECT_TYPES = [
   "refund",
   "membership",
   "plan_price",
+  "pass_price",
   "promotion",
   "group_registration",
   "reconciliation",

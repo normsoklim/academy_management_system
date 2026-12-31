@@ -3130,12 +3130,22 @@
         "customQuote": "Custom quote",
         "stacking": "Allow discounts to combine",
         "stackingText": "Off: a student gets only the highest discount.",
-        "save": "Save pricing"
+        "save": "Save pricing",
+        "learningPass": "Learning pass"
       },
       "price": {
-        "title": "Membership price",
-        "text": "Paid periods and open orders keep their price.",
-        "set": "Change the membership price",
+        "title": {
+          "membership": "Membership price",
+          "learningPass": "Learning pass price"
+        },
+        "text": {
+          "membership": "Paid periods and open orders keep their price.",
+          "learningPass": "Paid months keep their price. An unpaid order gets the new price when the student opens the pay page again, unless a payment has started."
+        },
+        "set": {
+          "membership": "Change the membership price",
+          "learningPass": "Change the learning pass price"
+        },
         "formText": "A price for a date that already has one replaces it.",
         "close": "Close",
         "cancel": "Cancel",
@@ -3145,7 +3155,10 @@
         "amount": "Monthly price (USD)",
         "effectiveFrom": "Effective from",
         "loading": "Loading prices…",
-        "loadError": "The membership prices could not load.",
+        "loadError": {
+          "membership": "The membership prices could not load.",
+          "learningPass": "The learning pass prices could not load."
+        },
         "retry": "Try again",
         "empty": "No price has been set.",
         "perMonth": "{price} per month",
@@ -3162,7 +3175,11 @@
           "forbidden": "Your account cannot change the price.",
           "generic": "The price could not be saved. Try again."
         },
-        "change": "Change"
+        "change": "Change",
+        "label": {
+          "membership": "Monthly price (USD)",
+          "learningPass": "Learning pass per month (USD)"
+        }
       },
       "emails": {
         "title": "Emails",
@@ -3238,6 +3255,7 @@
         "refund": "Refund",
         "membership": "Membership",
         "plan_price": "Membership price",
+        "pass_price": "Learning pass price",
         "promotion": "Promotion",
         "group_registration": "Group registration",
         "reconciliation": "Reconciliation",
@@ -3290,6 +3308,7 @@
         "promotion_updated": "Updated promotion",
         "promotion_deleted": "Deleted promotion",
         "plan_price_set": "Set membership price",
+        "pass_price_set": "Set learning pass price",
         "membership_activated": "Activated membership",
         "membership_extended": "Extended membership",
         "membership_cancelled": "Cancelled membership",
@@ -4456,7 +4475,9 @@
           "approvalOn": "The Academic Team will approve each certificate before it is issued.",
           "fileAdded": "File added to “{lesson}”: {title}",
           "fileRemoved": "File removed from “{lesson}”: {title}",
-          "quizMinutes": "Time for each quiz, in minutes: {to}. It was {from}."
+          "quizMinutes": "Time for each quiz, in minutes: {to}. It was {from}.",
+          "freeLesson": "The free preview is “{title}”. It was “{from}”.",
+          "freeLessonNew": "The free preview is “{title}”."
         },
         "newNote": "This is a new course. Approving publishes it.",
         "unpublishedNote": "This course is unpublished. Approving does not publish it again.",
@@ -4793,8 +4814,7 @@
         "pass": "Learning pass",
         "included": "Included",
         "notIncluded": "Not included",
-        "preview": "Free preview",
-        "none": "None",
+        "preview": "Free preview, chosen on the Lessons tab",
         "form": {
           "intro": "Saved changes count at once, without a review. People who already bought the course keep the access they paid for.",
           "price": "Price (USD)",
@@ -4815,7 +4835,8 @@
             "generic": "The price and access could not be saved. Try again."
           },
           "savedOffline": "Price and access saved."
-        }
+        },
+        "automatic": "The first lesson"
       },
       "send": {
         "open": "Send for review",
@@ -4886,6 +4907,14 @@
         "publishTitle": "Publish this course again?",
         "publishText": "Learners can find and buy {course} again.",
         "reason": "Reason, kept in the log"
+      },
+      "free": {
+        "title": "Free preview",
+        "label": "Free lesson",
+        "hint": "Students can watch it without buying the course. A new choice counts once the change is approved. To remove this lesson, choose another one first.",
+        "automatic": "The first lesson",
+        "tag": "Free preview",
+        "none": "Add a lesson first."
       }
     },
     "coursePreview": {

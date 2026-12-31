@@ -1,8 +1,13 @@
 import { delay, http, HttpResponse, type RequestHandler } from "msw";
 
 import { courses } from "@/features/catalog/data";
-import { catalogItems, paginate, parseCatalogQuery } from "@/features/catalog/query";
-import type { VideoCourse } from "@/features/learning/data";
+import {
+  catalogItems,
+  categoryCounts,
+  paginate,
+  parseCatalogQuery,
+} from "@/features/catalog/query";
+import { videoOf, type VideoCourse } from "@/features/learning/data";
 import type { CoursePrice } from "@/lib/api/phase2";
 import { features } from "@/lib/features";
 
@@ -20,7 +25,7 @@ import { isMember } from "./memberships";
 import { onlineQuote } from "./online-prices";
 import { pricedCourses, readPromotions } from "./promotions";
 import { percentOf, priceQuote, promotionState } from "./promotions-pricing";
-import { availabilityOf, saleOf } from "./published";
+import { liveCourses } from "./published";
 import { publicBatches, publicSeatFields } from "./public-seats";
 import { fieldErrors, problem } from "./store";
 import { readSettings } from "./system";
@@ -119,14 +124,14 @@ async function coursePrice(code: string, asMember: boolean): Promise<CoursePrice
   };
 }
 
-// shortcut: the price filter and sort of the catalog still use the static price; the API will not.
 async function videoPrice(
-  { code, title, category }: VideoCourse,
+  { code, title, category, fee }: VideoCourse,
   email: string | null,
 ): Promise<CoursePrice> {
+  const priceCents = Math.round(fee * 100);
   // Gives back the promotion uses of orders past their hold.
   await settleDueOrders();
-  const [{ memberPercent }, { priceCents }] = await Promise.all([readSettings(), saleOf(code)]);
+  const { memberPercent } = await readSettings();
   const { quote, promotion } = await onlineQuote({ code, title, category, priceCents }, email);
   return {
     code,
@@ -189,15 +194,13 @@ export const coursePricesHandlers: RequestHandler[] = [
     const query = parseCatalogQuery(
       Object.fromEntries([...params.keys()].map((key) => [key, params.getAll(key)])),
     );
-    const { items: all, total, page, totalPages } = paginate(catalogItems(query), query.page);
-    // shortcut: pages are cut from the static catalog, so a new online course is not in it and an
-    // unpublished one only leaves a shorter page; the API filters first (T3.8).
-    const offered = await Promise.all(
-      all.map(
-        async (c) => c.mode !== "online_video" || (await availabilityOf(c.code)) === "published",
-      ),
+    const videos = features.lms
+      ? (await liveCourses()).filter((c) => c.published).map(videoOf)
+      : [];
+    const { items, total, page, totalPages } = paginate(
+      catalogItems(query, false, videos),
+      query.page,
     );
-    const items = all.filter((_, i) => offered[i]);
     const asMember = await member(cookies);
     const email = (await hasActiveSession(cookies)) ? sessionEmail(cookies) : null;
     const courses = await Promise.all(
@@ -206,10 +209,14 @@ export const coursePricesHandlers: RequestHandler[] = [
       ),
     );
     return HttpResponse.json({
-      courses: (await withSeats(courses, false)).map((c, i) => ({ ...c, title: items[i]!.title })),
+      courses: (await withSeats(courses, false)).map((c, i) => {
+        const item = items[i]!;
+        return item.mode === "online_video" ? { ...item, ...c } : { ...c, title: item.title };
+      }),
       total,
       page,
       totalPages,
+      categoryCounts: categoryCounts(catalogItems(query, true, videos)),
     });
   }),
   http.get<{ code: string }>("/api/v1/courses/:code", async ({ params, cookies }) => {

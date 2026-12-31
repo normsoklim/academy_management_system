@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AdminCertificate, CertificateCandidate } from "@/features/admin/certificates/api";
 import type { StudioCourseDetail } from "@/features/admin/online-courses/api";
 import type { LearningCertificates, MyLearning, OnlineQuiz } from "@/features/learning/api";
+import { freeLesson } from "@/features/admin/online-courses/editor/draft";
 import { catalog } from "@/features/learning/data";
 
 import { questionsOf } from "./quiz-questions";
@@ -147,6 +148,7 @@ it("issues by itself when the course does not ask for approval", async () => {
     modules: course.modules,
     quizzes: course.quizzes,
     rules: { ...course.rules, approveCertificates: false },
+    freeLessonId: freeLesson(course)!.id,
   });
   const { version } = saved.body.course;
   await callApi("admin", "POST", `${path}/submit`, { version, note: "No approval" });
@@ -236,6 +238,7 @@ it("neither finishes a course nor takes a certificate away when steps are remove
       modules: course.modules,
       quizzes: course.quizzes,
       rules: course.rules,
+      freeLessonId: freeLesson(course)!.id,
     });
     const { version } = saved.body.course;
     await callApi("admin", "POST", `${path}/submit`, { version, note: "Steps" });

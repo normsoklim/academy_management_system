@@ -267,6 +267,47 @@ test("the Administrator creates a course, which starts hidden with an empty fina
   await expect(page.getByText("This quiz has no questions yet.")).toBeVisible();
 });
 
+test("a trainer chooses another free lesson, and the old one can then be removed", async ({
+  page,
+}) => {
+  await open(page, "trainer@example.com", "/admin/online-courses", "Online courses");
+  await page.getByRole("link", { name: /^Edit / }).click();
+  const free = page.getByLabel("Free lesson");
+  const removeOld = page.getByRole("button", { name: "Remove What AI can and can't do" });
+  await expect(free).toHaveValue("what-ai-can-and-cant-do");
+  await expect(removeOld).toHaveCount(0);
+  await free.selectOption({ label: "Writing a clear prompt" });
+  await expect(removeOld).toBeVisible();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Changes saved.")).toBeVisible();
+  await page.reload();
+  await expect(free).toHaveValue("writing-a-clear-prompt");
+});
+
+test("the Administrator sets the learning pass price, and students see it", async ({ page }) => {
+  await login(page, "admin@example.com", { next: "/admin/settings?tab=pricing" });
+  await expect(page.getByRole("heading", { name: "Membership", exact: true })).toBeVisible();
+  const change = page.getByRole("button", { name: "Change the learning pass price" });
+  test.skip((await change.count()) === 0, "LMS is off");
+  await expect(page.getByLabel("Learning pass per month (USD)")).toHaveValue("12.00");
+  await change.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Learning pass price" });
+  await dialog.getByRole("button", { name: "Save price" }).click();
+  await expect(dialog.getByText("Enter a price above 0, such as 15.00.")).toBeVisible();
+  await dialog.getByLabel("Monthly price (USD)").fill("14.50");
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Phnom_Penh" });
+  await dialog.getByLabel("Effective from").fill(today);
+  await dialog.getByRole("button", { name: "Save price" }).click();
+  await expect(dialog.getByText("Price saved.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(change).toBeFocused();
+  await expect(page.getByLabel("Learning pass per month (USD)")).toHaveValue("14.50");
+
+  await page.context().clearCookies();
+  await login(page, "empty@example.com", { next: "/en/learn/pass" });
+  await expect(page.getByText("$14.50").first()).toBeVisible();
+});
+
 test("Trainer Management unpublishes a course and publishes it again", async ({ page }) => {
   const path = "/admin/online-courses/AI2601-201";
   await open(page, "coordinator@example.com", path, "Practical AI for Everyday Work");
@@ -280,7 +321,8 @@ test("Trainer Management unpublishes a course and publishes it again", async ({ 
 
   // The public catalog no longer offers it.
   await page.goto("/en/courses?format=online_video");
-  await expect(page.getByRole("link", { name: /View course/ }).first()).toBeVisible();
+  await expect(page.getByText("5 programs")).toBeVisible();
+  await expect(page.getByRole("link", { name: /View course/ })).toHaveCount(5);
   await expect(page.getByRole("link", { name: /AI2601-201/ })).toHaveCount(0);
 
   await page.goto(path);

@@ -37,11 +37,11 @@ A course set to issue without approval does not wait for you. The screen mention
 2. Set the price in US dollars, how long access lasts after buying, and whether the learning pass includes the course.
 3. Choose **Save price and access**. It counts at once, without a review. **Save changes** at the top is for the lessons, not the price.
 
-People who already bought the course keep the access they paid for. If you take a course out of the pass, people who only have the pass can no longer open it. The free preview lesson cannot be changed here.
+People who already bought the course keep the access they paid for. If you take a course out of the pass, people who only have the pass can no longer open it. The free preview lesson is chosen on the Lessons tab.
 
 ## Learning pass
 
 - The pass opens the courses marked as included, for as long as it is active. Other courses are bought one by one.
 - The student pays each month themselves. Nothing is charged automatically.
-- You cannot change the pass price on any screen yet. Which courses are included is set for each course, see below.
+- You set the pass price in Settings, on the Pricing tab, with the day it starts. Which courses are included is set for each course, see below.
 - In **Course access** the pass shows as **Learning pass**. You can extend or remove it, but not give it by hand. Be careful when removing it.

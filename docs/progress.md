@@ -2,6 +2,17 @@
 
 Newest entry first. Use the handoff template in `AGENT.md`.
 
+## 2026-12-31 | Learning pass price, live catalog and free lesson (D60) | done on mocks
+
+- Branch: main.
+- Done: (1) The Administrator sets the learning pass price in Settings, Pricing, with the day it starts. (2) The public catalog follows the API: a new course appears after its approval, an unpublished one leaves the count, and the price filter and sort use the saved price. (3) Staff choose the free lesson on the Lessons tab; the choice goes through the review.
+- Not done: the text of scheduled courses in the catalog is still static (T3.8). Before the first answer of the API the page shows the built list for a moment.
+- Next step: get answers to the rules marked (proposed) in D59 and D60, then settle the permission names with the backend (entry below).
+- Files touched: frontend/src/mocks/phase2, frontend/src/features/{catalog,learning,admin/settings,admin/online-courses,admin/audit-log}, frontend/src/lib/api, messages, e2e, docs, CLAUDE.md, AGENT.md.
+- Checks: lint ✓, typecheck ✓, unit tests ✓ (914), all 111 browser tests ✓, builds with the LMS flag on and off ✓, new screens looked at in 375 and 1280 px. An advisor review and a code review; their findings are fixed. The browser tests also found that the catalog was built twice on load, because Node and browsers put different spaces in dates; fixed, with a test in `frontend/e2e/hydration.spec.ts`.
+- Blockers / questions: none new.
+- Requests for backend: review everything marked D60 in `docs/api-contract.md`. `GET /courses` must send `categoryCounts`, and the full card fields for online courses.
+
 ## 2026-12-30 | Finish the online courses: publishing, new courses, student progress, reports, discount codes (D59) | done on mocks
 
 - Branch: main.

@@ -19,7 +19,7 @@ import { ControlField, controlClass, formatCourseDate } from "@/features/admin/c
 import { applyFieldErrors, errorStatus } from "@/features/auth/components/FormParts";
 import { formatCents } from "@/lib/api/phase2";
 
-import { addPlanPrice, getMembershipPlan, type MembershipPlanResponse } from "./api";
+import { addPlanPrice, getPlan, type Plan, type PlanResponse } from "./api";
 import {
   dollarsToCents,
   phnomPenhDay,
@@ -31,12 +31,12 @@ import { Field } from "./parts";
 
 const TONE = { current: "success", scheduled: "warning", past: "neutral" } as const;
 
-type Plan = MembershipPlanResponse["plan"];
+type Prices = PlanResponse["plan"];
 
-/** The price field on the Pricing card. A new price applies from a date, so it is set in a dialog. */
-export function MembershipPrice() {
+/** A monthly price on the Pricing card. A new price applies from a date, so it is set in a dialog. */
+export function PlanPrice({ kind }: { kind: Plan }) {
   const t = useTranslations("Admin.settings.price");
-  const [plan, setPlan] = useState<Plan | "error" | null>(null);
+  const [plan, setPlan] = useState<Prices | "error" | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -44,14 +44,14 @@ export function MembershipPrice() {
 
   useEffect(() => {
     let active = true;
-    getMembershipPlan().then(
+    getPlan(kind).then(
       (body) => active && setPlan(body.plan),
       (e) => active && errorStatus(e) !== 401 && setPlan("error"),
     );
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [kind, attempt]);
 
   const loaded = plan && plan !== "error" ? plan : null;
   const statuses = loaded ? priceStatuses(loaded.prices, phnomPenhDay()) : [];
@@ -59,13 +59,13 @@ export function MembershipPrice() {
 
   return (
     <Field
-      id="plan-current"
-      label={t("amount")}
+      id={`${kind}-price-now`}
+      label={t(`label.${kind}`)}
       action={
         <button
           ref={buttonRef}
           type="button"
-          aria-label={plan === "error" ? t("retry") : t("set")}
+          aria-label={plan === "error" ? t("retry") : t(`set.${kind}`)}
           disabled={plan === null}
           className="cursor-pointer rounded-sm text-[12px] font-semibold text-admin-brand underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-admin-ink/20"
           onClick={() => {
@@ -91,7 +91,7 @@ export function MembershipPrice() {
               plan === null
                 ? t("loading")
                 : plan === "error"
-                  ? t("loadError")
+                  ? t(`loadError.${kind}`)
                   : current
                     ? (current.priceCents / 100).toFixed(2)
                     : t("empty")
@@ -106,9 +106,9 @@ export function MembershipPrice() {
               }}
             >
               <DialogHeader>
-                <DialogTitle>{t("title")}</DialogTitle>
+                <DialogTitle>{t(`title.${kind}`)}</DialogTitle>
                 <DialogDescription>
-                  {t("text")} {t("formText")}
+                  {t(`text.${kind}`)} {t("formText")}
                 </DialogDescription>
               </DialogHeader>
               {saved ? (
@@ -141,6 +141,7 @@ export function MembershipPrice() {
                 ))}
               </ul>
               <PriceForm
+                kind={kind}
                 onCancel={() => setOpen(false)}
                 onStart={() => setSaved(false)}
                 onSaved={(next) => {
@@ -157,12 +158,14 @@ export function MembershipPrice() {
 }
 
 function PriceForm({
+  kind,
   onStart,
   onSaved,
   onCancel,
 }: {
+  kind: Plan;
   onStart: () => void;
-  onSaved: (plan: Plan) => void;
+  onSaved: (plan: Prices) => void;
   onCancel: () => void;
 }) {
   const t = useTranslations("Admin.settings.price");
@@ -178,7 +181,7 @@ function PriceForm({
   async function onSubmit(values: PlanPriceInput) {
     setFailure(null);
     try {
-      onSaved((await addPlanPrice(values)).plan);
+      onSaved((await addPlanPrice(kind, values)).plan);
       // Empty fields, so a second click cannot post the same price again.
       reset({ priceCents: "" as unknown as number, effectiveFrom: "" });
     } catch (e) {

@@ -169,6 +169,13 @@ export function catalogItems(
   return mixed;
 }
 
+/** How many courses each department has. */
+export function categoryCounts(items: CatalogItem[]) {
+  const counts: Partial<Record<CatalogItem["category"], number>> = {};
+  for (const { category } of items) counts[category] = (counts[category] ?? 0) + 1;
+  return counts;
+}
+
 export function sortCourses<T extends CatalogItem>(list: T[], sort: CatalogQuery["sort"]) {
   const by = {
     start: (a: CatalogItem, b: CatalogItem) => startOf(a).localeCompare(startOf(b)),

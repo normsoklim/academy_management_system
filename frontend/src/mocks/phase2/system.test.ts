@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { MembershipPlanResponse, SettingsResponse } from "@/features/admin/settings/api";
+import type { PlanResponse, SettingsResponse } from "@/features/admin/settings/api";
 import { dollarsToCents, priceStatuses } from "@/features/admin/settings/schema";
 import type { AuditEntry } from "@/lib/api/phase2";
 
@@ -18,6 +18,8 @@ describe("system mocks", () => {
     ["GET", "/settings"],
     ["PATCH", "/settings"],
     ["POST", "/subscription-plans/prices"],
+    ["GET", "/learning-pass-plan"],
+    ["POST", "/learning-pass-plan/prices"],
     ["GET", "/audit-logs"],
   ])("%s %s is for the Administrator only", async (method, path) => {
     const body = method === "GET" ? undefined : {};
@@ -91,12 +93,10 @@ describe("system mocks", () => {
 
   it("adds a price, replaces the one for the same date and refuses the past", async () => {
     const add = (priceCents: number, effectiveFrom: string) =>
-      callApi<MembershipPlanResponse & { errors?: object }>(
-        "admin",
-        "POST",
-        "/subscription-plans/prices",
-        { priceCents, effectiveFrom },
-      );
+      callApi<PlanResponse & { errors?: object }>("admin", "POST", "/subscription-plans/prices", {
+        priceCents,
+        effectiveFrom,
+      });
     await add(2000, "2099-01-01");
     const { status, body } = await add(2500, "2099-01-01");
     expect(status).toBe(201);

@@ -28,7 +28,15 @@ export const toRequest = (draft: Draft, version: number): CourseDraft => ({
   })),
   quizzes: draft.quizzes,
   rules: draft.rules,
+  freeLessonId: freeLesson(draft)?.id ?? null,
 });
+
+export const freeLesson = ({ modules }: Pick<Draft, "modules">) =>
+  modules.flatMap((m) => m.steps).find((s) => s.free);
+
+/** Makes this the one lesson that opens without paying. */
+export const chooseFree = (modules: DraftModule[], id: string): DraftModule[] =>
+  modules.map((m) => ({ ...m, steps: m.steps.map((s) => ({ ...s, free: s.id === id })) }));
 
 export const isDirty = (draft: Draft, course: StudioCourseDetail) =>
   JSON.stringify(toRequest(draft, 0)) !== JSON.stringify(toRequest(fromCourse(course), 0));
