@@ -65,7 +65,7 @@ export function UpcomingEventsSection() {
         {!state ? (
           <div role="status" aria-label={t("loading")} className="mt-12 grid gap-5 md:grid-cols-3">
             {Array.from({ length: MAX_EVENTS }).map((_, i) => (
-              <div key={i} className="h-64 animate-pulse rounded-2xl bg-card" />
+              <div key={i} className="h-86 animate-pulse rounded-2xl bg-card" />
             ))}
           </div>
         ) : state.status === "error" ? (

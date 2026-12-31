@@ -69,7 +69,7 @@ export function TrainerHighlightsSection() {
             className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4"
           >
             {Array.from({ length: MAX_TRAINERS }).map((_, i) => (
-              <div key={i} className="h-60 animate-pulse rounded-2xl bg-white/10" />
+              <div key={i} className="h-66 animate-pulse rounded-2xl bg-white/10" />
             ))}
           </div>
         ) : state.status === "error" ? (

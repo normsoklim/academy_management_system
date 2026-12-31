@@ -67,7 +67,7 @@ Notes: only published, non-deleted offerings. **The API sets `status` to `closed
 
 Status: draft
 Auth: public
-Response: `200 { "course": { ...CourseItem, "trainer": { id, name, role, expertise }|null, "objectives": [{ title, text }], "agenda": [{ time, title, text }], "audiences": string[], "batches": [{ code, startsAt, endsAt, durationLabel, deadline, status, seatsLeft }] } }`. `agenda` is for webinars (`mode: "online_live"`); `batches` are the other offerings of the same course.
+Response: `200 { "course": { ...CourseItem, "trainer": { id, name, role, expertise }|null, "objectives": [{ title, text }], "agenda": [{ time, title, text }], "skills": string[], "outline": [{ title, text, topics: string[] }], "audiences": string[], "batches": [{ code, startsAt, endsAt, durationLabel, deadline, status, seatsLeft }] } }`. `agenda` is for webinars (`mode: "online_live"`), `outline` for every other course: its modules in order. `skills` (short names, about 3 to 6) and `outline` are proposed in D61; an empty list hides the section. `batches` are the other offerings of the same course.
 Errors: `404 { "code": "course_not_found" }` (unknown, draft, archived or deleted).
 
 ### POST /api/inquiries

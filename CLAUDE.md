@@ -71,6 +71,7 @@ cd frontend && pnpm test:e2e         # Playwright
 
 - **Clickable prototype:** claude.ai artifact "A&A Training section replica" (link in the team's project notes). It is the visual reference for layout, colors, type and components.
 - **Online LMS canvas:** claude.ai artifact "A&A Academy online LMS" (14 screens). It is the visual reference for Phase 3 screens only (D58), including its own header and colors (`--lms-*` in `globals.css`).
+- **Course pages:** `/courses/[code]` and `/learn/courses/[code]` follow the Coursera course page in our own colors (D61), not the prototype or the canvas.
 - **Figma:** file "AA-academy" (older wireframe). The prototype wins when they disagree. The account is on the Starter plan and has hit the MCP request limit, so use Figma only when the task needs it.
 - **Fonts:** Google Sans Flex for Latin, Kantumruy Pro for Khmer, via `next/font`.
 - **Brand:** only the brand name is real (Ann & Associates Academy / Law Firm / Co., Ltd). Take colors and spacing from the prototype; do not invent a new palette.

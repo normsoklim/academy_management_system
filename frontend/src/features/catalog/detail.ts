@@ -1,73 +1,5 @@
-// shortcut: detail content lives here until GET /api/courses/:code is ready (T3.3, wired in T3.8).
-// Fake content only; English only, like data.ts. Courses without an entry hide those sections.
 import { type Course, courses } from "./data";
-
-type Detail = {
-  objectives?: { title: string; text: string }[];
-  agenda?: { time: string; title: string; text: string }[];
-};
-
-const AI_PRODUCTIVITY: Detail = {
-  objectives: [
-    {
-      title: "More effective prompting",
-      text: "Write prompts that return usable first drafts, and fix weak answers with follow-up instructions.",
-    },
-    {
-      title: "Research synthesis with AI",
-      text: "Load your own documents and get summaries, comparisons and cited answers from them.",
-    },
-    {
-      title: "The document-to-deck pipeline",
-      text: "Turn reports and notes into a structured slide deck in minutes instead of hours.",
-    },
-    {
-      title: "Feedback loop: forms and data",
-      text: "Collect responses with forms and let AI sort, summarise and report on them.",
-    },
-  ],
-};
-
-const details: Record<string, Detail> = {
-  "AI2601-101": AI_PRODUCTIVITY,
-  "AI2602-101": AI_PRODUCTIVITY,
-  "AI2702-101": {
-    agenda: [
-      { time: "19:00", title: "Welcome", text: "How the session runs and how to ask questions." },
-      {
-        time: "19:10",
-        title: "What makes a clear prompt",
-        text: "Role, task, context and format, with office examples.",
-      },
-      {
-        time: "19:50",
-        title: "Prompts for writing, summaries and planning",
-        text: "Live demos you can repeat the same day.",
-      },
-      { time: "20:15", title: "Live Q&A", text: "Answers to participant questions." },
-    ],
-  },
-  "LAW2703-101": {
-    agenda: [
-      {
-        time: "12:00",
-        title: "Welcome and how to ask questions",
-        text: "Use the Q&A at any time. Questions are answered in the last part.",
-      },
-      {
-        time: "12:05",
-        title: "The clauses that carry the risk",
-        text: "Payment terms, termination, liability limits and dispute resolution, with SME examples.",
-      },
-      {
-        time: "12:35",
-        title: "Red flags in supplier, lease and service agreements",
-        text: "What to push back on, and when to get legal advice before signing.",
-      },
-      { time: "12:50", title: "Live Q&A", text: "Answers to participant questions." },
-    ],
-  },
-};
+import { type Detail, details } from "./detail-content";
 
 export const getCourse = (code: string) => courses.find((c) => c.code === code);
 
@@ -84,7 +16,27 @@ export const batchesOf = (course: Course) =>
     )
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
-export const otherWebinars = (course: Course, limit = 3) =>
+/**
+ * Other courses to look at: the same department first, then the soonest. The latest batch stands for
+ * a course. The page shows the first three that are still open, so there are some to spare.
+ */
+export const relatedCourses = (course: Course, limit = 6) =>
+  courses
+    .filter(
+      (c) =>
+        c.mode !== "online_live" &&
+        c.status !== "closed" &&
+        c.title !== course.title &&
+        batchesOf(c).at(-1)!.code === c.code,
+    )
+    .sort(
+      (a, b) =>
+        Number(b.category === course.category) - Number(a.category === course.category) ||
+        a.startsAt.localeCompare(b.startsAt),
+    )
+    .slice(0, limit);
+
+export const otherWebinars = (course: Course, limit = 6) =>
   courses
     .filter((c) => c.mode === "online_live" && c.code !== course.code)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))

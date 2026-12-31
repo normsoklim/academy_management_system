@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, LockIcon } from "lucide-react";
+import { AwardIcon, CheckIcon, CirclePlayIcon, FileQuestionIcon, LockIcon } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback } from "react";
@@ -12,6 +12,9 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
+import { FactStrip } from "@/features/catalog/components/FactStrip";
+import { TrainerAvatar } from "@/features/trainers/components/TrainerAvatar";
+import { getTrainer } from "@/features/trainers/data";
 import { Link } from "@/i18n/navigation";
 import { features } from "@/lib/features";
 import { cn } from "@/lib/utils";
@@ -25,6 +28,9 @@ import { CATEGORY_BG } from "./StepTrack";
 const LINK =
   "inline-flex min-h-11 items-center rounded-md text-[15px] underline underline-offset-3 outline-none focus-visible:ring-3 focus-visible:ring-ring";
 const RED_LINK = cn(LINK, "font-bold text-lms-red-deep hover:text-lms-red");
+
+const CARD = "rounded-2xl border border-lms-line bg-white";
+const H2 = "text-[26px] leading-[1.2] font-bold tracking-[-0.4px]";
 
 // LMS design screen 3 (P3.1-08): what is in an online course, and how to open it.
 export function OnlineCoursePage() {
@@ -44,12 +50,14 @@ export function OnlineCoursePage() {
           missing={{ title: t("missingTitle"), text: t("missingText") }}
         >
           {(course) => (
-            <div className="flex flex-wrap items-start gap-x-14 gap-y-10">
-              <div className="min-w-0 flex-[999_1_640px] max-[701px]:basis-full">
-                <Intro course={course} />
-                <Syllabus key={course.code} course={course} />
-              </div>
+            // On a phone the price comes before the modules, not after them.
+            <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_372px] lg:grid-rows-[auto_1fr]">
+              <Intro course={course} />
               <Offer course={course} />
+              <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+                <Syllabus key={course.code} course={course} />
+                <TrainerCard course={course} />
+              </div>
             </div>
           )}
         </LearnPage>
@@ -60,37 +68,89 @@ export function OnlineCoursePage() {
 
 function Intro({ course }: { course: OnlineCourse }) {
   const t = useTranslations("Learn.course");
-  const tLevel = useTranslations("Catalog.levelName");
+  const tCatalog = useTranslations("Catalog");
   const length = useLength();
+  const { trainer } = course;
   const facts = [
-    [t("level"), tLevel(course.level)],
-    [t("length"), `${t("lessons", { count: course.lessons })}, ${length(course.durationSeconds)}`],
-    [
-      t("language"),
-      [
-        t(`languages.${course.language}`),
-        ...course.captions.map((c) => t("captions", { language: t(`languages.${c}`) })),
-      ].join(", "),
-    ],
-    [t("certificate"), t(course.certificate ? (course.finalQuiz ? "afterFinal" : "yes") : "no")],
+    {
+      label: t("modulesLabel"),
+      value: t("modules", { count: course.syllabus.length }),
+      note: t("lessons", { count: course.lessons }),
+    },
+    {
+      label: t("length"),
+      value: length(course.durationSeconds),
+      note: tCatalog("video.ownPace"),
+    },
+    {
+      label: t("level"),
+      value: tCatalog(`levelName.${course.level}`),
+      note: tCatalog(`category.${course.category}`),
+    },
+    {
+      label: t("language"),
+      value: t(`languages.${course.language}`),
+      note: course.captions.map((c) => t("captions", { language: t(`languages.${c}`) })).join(", "),
+    },
   ];
   return (
-    <>
-      <h1 className="text-[52px] leading-[1.08] font-bold tracking-[-1.1px] max-[701px]:text-[34px] max-[701px]:tracking-[-0.8px]">
+    <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+      <p className="text-[15px] font-bold text-lms-muted">
+        {t("videoCourse")} · {tCatalog(`category.${course.category}`)}
+      </p>
+      <h1 className="mt-3 text-[44px] leading-[1.08] font-bold tracking-[-1px] max-[701px]:text-[34px] max-[701px]:tracking-[-0.8px]">
         {course.title}
       </h1>
-      <p className="mt-[18px] max-w-[640px] text-[18px] leading-[1.6] text-lms-body">
+      <p className="mt-4 max-w-[640px] text-[18px] leading-[1.6] text-lms-body">
         {course.description}
       </p>
-      <dl className="mt-7 flex flex-wrap gap-x-10 gap-y-3.5 text-[15px]">
-        {facts.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-lms-muted">{label}</dt>
-            <dd className="mt-[3px] font-bold">{value}</dd>
+      <p className="mt-6 flex items-center gap-3 text-[15px]">
+        <TrainerAvatar
+          name={trainer.name}
+          category={course.category}
+          className={cn("size-10 text-sm", CATEGORY_BG[course.category])}
+        />
+        <span>
+          {t.rich("trainerLine", {
+            name: trainer.name,
+            strong: (chunks) => <strong>{chunks}</strong>,
+          })}
+        </span>
+      </p>
+      <FactStrip items={facts} className="mt-8 border-lms-line" />
+    </div>
+  );
+}
+
+function TrainerCard({ course }: { course: OnlineCourse }) {
+  const t = useTranslations("Learn.course");
+  const tDetail = useTranslations("CourseDetail");
+  // shortcut: the text about the trainer is static until GET /api/trainers/:id is ready (T2.1).
+  const trainer = course.trainer.id ? getTrainer(course.trainer.id) : undefined;
+  if (!trainer) return null;
+  return (
+    <section aria-labelledby="trainer-heading" className="mt-12">
+      <h2 id="trainer-heading" className={H2}>
+        {tDetail("trainer")}
+      </h2>
+      <div className={cn(CARD, "mt-[18px] p-5 min-[701px]:p-7")}>
+        <div className="flex items-center gap-4">
+          <TrainerAvatar
+            name={trainer.name}
+            category={course.category}
+            className={cn("size-16 text-xl", CATEGORY_BG[course.category])}
+          />
+          <div className="min-w-0">
+            <h3 className="text-[18px] leading-snug font-bold">{trainer.name}</h3>
+            <p className="mt-0.5 text-[14px] leading-snug text-lms-muted">{trainer.headline}</p>
           </div>
-        ))}
-      </dl>
-    </>
+        </div>
+        <p className="mt-5 max-w-[640px] text-[16px] leading-[1.6] text-lms-body">{trainer.bio}</p>
+        <Link href={`/trainers/${trainer.id}`} className={cn(LINK, "mt-3 font-bold")}>
+          {t("trainerProfile")}
+        </Link>
+      </div>
+    </section>
   );
 }
 
@@ -99,41 +159,61 @@ function Syllabus({ course }: { course: OnlineCourse }) {
   const length = useLength();
   return (
     <section aria-labelledby="whats-inside">
-      <h2
-        id="whats-inside"
-        className="mt-[52px] text-[26px] leading-[1.2] font-bold tracking-[-0.4px]"
-      >
+      <h2 id="whats-inside" className={H2}>
         {t("inside")}
       </h2>
-      <Accordion
-        type="single"
-        collapsible
-        // Opens on the module to continue with.
-        defaultValue={String((course.next?.moduleNumber ?? 1) - 1)}
-        className="mt-[18px] border-t border-lms-rule"
-      >
-        {course.syllabus.map(({ title, steps }, i) => {
-          const lessons = steps.filter((s) => s.kind === "lesson");
-          return (
-            <AccordionItem key={i} value={String(i)} className="border-b border-lms-rule">
-              <AccordionTrigger className="min-h-[68px] items-center gap-3.5 rounded-md border-0 py-2 text-base tracking-normal **:data-[slot=accordion-trigger-icon]:-mx-1 **:data-[slot=accordion-trigger-icon]:size-[22px] **:data-[slot=accordion-trigger-icon]:text-lms-muted">
-                <span className="flex-1 text-[18px] leading-[1.25] font-bold">{title}</span>
-                <span className="text-[14px] leading-[normal] font-bold whitespace-nowrap text-lms-muted">
-                  {t("lessons", { count: lessons.length })},{" "}
-                  {length(lessons.reduce((sum, s) => sum + s.durationSeconds, 0))}
-                </span>
-              </AccordionTrigger>
-              <AccordionContent className="pb-[18px] leading-[normal]">
-                <ul>
-                  {steps.map((step) => (
-                    <Step key={step.id} code={course.code} step={step} />
-                  ))}
-                </ul>
-              </AccordionContent>
-            </AccordionItem>
-          );
-        })}
-      </Accordion>
+      <div className={cn(CARD, "mt-[18px] px-5 min-[701px]:px-7")}>
+        <Accordion
+          type="single"
+          collapsible
+          // Opens on the module to continue with.
+          defaultValue={String((course.next?.moduleNumber ?? 1) - 1)}
+        >
+          {course.syllabus.map(({ title, steps }, i) => {
+            const lessons = steps.filter((s) => s.kind === "lesson");
+            return (
+              <AccordionItem key={i} value={String(i)} className="border-lms-line">
+                <AccordionTrigger className="items-center gap-3.5 rounded-md border-0 py-5 text-base hover:no-underline tracking-normal **:data-[slot=accordion-trigger-icon]:-mx-1 **:data-[slot=accordion-trigger-icon]:size-[22px] **:data-[slot=accordion-trigger-icon]:text-lms-muted">
+                  <span className="flex-1">
+                    <span className="block text-[18px] leading-[1.3] font-bold">{title}</span>
+                    <span className="mt-1 block text-[14px] leading-[normal] font-normal text-lms-muted">
+                      {t("moduleNumber", { number: i + 1 })} ·{" "}
+                      {t("lessons", { count: lessons.length })},{" "}
+                      {length(lessons.reduce((sum, s) => sum + s.durationSeconds, 0))}
+                    </span>
+                  </span>
+                </AccordionTrigger>
+                <AccordionContent className="pb-[18px] leading-[normal]">
+                  <ul>
+                    {steps.map((step) => (
+                      <Step key={step.id} code={course.code} step={step} />
+                    ))}
+                  </ul>
+                </AccordionContent>
+              </AccordionItem>
+            );
+          })}
+        </Accordion>
+        {course.certificate ? (
+          <div className="flex items-start gap-4 border-t border-lms-line py-6">
+            <span
+              aria-hidden="true"
+              className={cn(
+                "grid size-12 shrink-0 place-items-center rounded-xl text-white",
+                CATEGORY_BG[course.category],
+              )}
+            >
+              <AwardIcon className="size-6" strokeWidth={1.75} />
+            </span>
+            <div>
+              <h3 className="text-[18px] leading-[1.3] font-bold">{t("certificateTitle")}</h3>
+              <p className="mt-1 text-[14px] leading-[1.6] text-lms-muted">
+                {t(course.finalQuiz ? "certificateFinal" : "certificateText")}
+              </p>
+            </div>
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -148,8 +228,10 @@ function Step({
   const t = useTranslations("Learn.course");
   const { state, title } = step;
   const href = stepHref(code, step);
+  const Icon = step.kind === "quiz" ? FileQuestionIcon : CirclePlayIcon;
   return (
     <li className="flex min-h-12 items-center gap-3.5 text-[16px]">
+      <Icon aria-hidden="true" className="size-[18px] shrink-0 text-lms-icon" strokeWidth={1.75} />
       <span className="flex-1">
         {state === "open" || state === "done" ? (
           <Link
@@ -172,7 +254,7 @@ function Step({
       ) : state === "done" ? (
         <CheckIcon role="img" aria-label={t("done")} className="size-4 text-lms-green" />
       ) : null}
-      <span className="min-w-[74px] shrink-0 text-right text-[14px] whitespace-nowrap text-lms-muted">
+      <span className="min-w-[44px] shrink-0 text-right text-[14px] tabular-nums whitespace-nowrap text-lms-muted">
         {step.questions === null
           ? clock(step.durationSeconds)
           : t("questions", { count: step.questions })}
@@ -202,20 +284,15 @@ export function Offer({ course }: { course: OnlineCourse }) {
   return (
     <aside
       aria-label={t("offer")}
-      className="flex-[1_1_382px] overflow-hidden rounded-[26px] border border-lms-line bg-white max-[701px]:basis-full"
+      className={cn(
+        CARD,
+        "self-start overflow-hidden shadow-[0_20px_44px_-12px_rgba(37,36,34,0.14)] lg:col-start-2 lg:row-span-2 lg:row-start-1",
+        // On a low screen the card scrolls in itself, so its end can be reached.
+        "lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto",
+      )}
     >
-      <div
-        className={cn(
-          "flex items-end justify-between px-[30px] py-7 text-white",
-          CATEGORY_BG[course.category],
-        )}
-      >
-        <span className="text-[64px] leading-none font-bold tracking-[-2px]" lang="en">
-          {course.category}
-        </span>
-        <span className="text-[15px] font-semibold">{t("videoCourse")}</span>
-      </div>
-      <div className="px-[30px] pt-7 pb-[30px]">
+      <div aria-hidden="true" className={cn("h-2", CATEGORY_BG[course.category])} />
+      <div className="p-6 min-[701px]:p-7">
         {course.completedAt ? (
           <p className="mb-4 text-[16px] leading-[1.6] font-bold">
             {tHome("completedOn", { date: date(course.completedAt) })}
@@ -291,7 +368,14 @@ export function Offer({ course }: { course: OnlineCourse }) {
         ) : null}
         <ul className="mt-6 flex flex-col gap-3 text-[15px] leading-[1.45]">
           {included.map((line) => (
-            <li key={line}>{line}</li>
+            <li key={line} className="flex gap-2.5">
+              <CheckIcon
+                aria-hidden="true"
+                className="mt-0.5 size-[18px] shrink-0 text-lms-green"
+                strokeWidth={2.5}
+              />
+              {line}
+            </li>
           ))}
         </ul>
         {!open && course.published && locked !== "revoked" ? <PassNote course={course} /> : null}
@@ -337,15 +421,17 @@ export function CourseSkeleton() {
     <div
       role="status"
       aria-label={t("loading")}
-      className="flex animate-pulse flex-wrap items-start gap-x-14 gap-y-10"
+      className="grid animate-pulse gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_372px]"
     >
-      <div className="min-w-0 flex-[999_1_640px] max-[701px]:basis-full">
-        <div className="h-28 max-w-[720px] rounded-xl bg-lms-track" />
-        <div className="mt-[18px] h-14 max-w-[600px] rounded-xl bg-lms-track" />
-        <div className="mt-7 h-11 max-w-[660px] rounded-xl bg-lms-track" />
-        <div className="mt-[52px] h-[340px] rounded-xl bg-lms-track" />
+      <div className="min-w-0">
+        <div className="h-5 max-w-[260px] rounded-md bg-lms-track" />
+        <div className="mt-3 h-24 max-w-[720px] rounded-xl bg-lms-track" />
+        <div className="mt-4 h-14 max-w-[600px] rounded-xl bg-lms-track" />
+        <div className="mt-6 h-10 max-w-[220px] rounded-xl bg-lms-track" />
+        <div className="mt-8 h-[88px] rounded-2xl bg-lms-track" />
+        <div className="mt-[92px] h-[340px] rounded-2xl bg-lms-track" />
       </div>
-      <div className="h-[600px] flex-[1_1_382px] rounded-[26px] border border-lms-line bg-white max-[701px]:basis-full" />
+      <div className="h-[520px] rounded-2xl border border-lms-line bg-white" />
     </div>
   );
 }

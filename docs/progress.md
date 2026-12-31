@@ -2,6 +2,17 @@
 
 Newest entry first. Use the handoff template in `AGENT.md`.
 
+## 2026-12-31 | Course pages after the Coursera layout (D61) | done on mocks
+
+- Branch: main.
+- Done: classes and live webinars have one new layout: key facts, section links, what you learn, skills, modules or agenda, trainer, and a price card that stays in view. On a phone the register button is always on the screen. Video courses share the key facts, modules, trainer and price card; they have no section links, "what you learn", skills or bottom bar. Every class and webinar has sample text for these sections. A course that is over leads to the contact page and to open courses.
+- Not done: no ratings, reviews, student numbers or photos, because there is no real data. Staff cannot edit the outline and skills yet. The trainer page still has the grey photo box.
+- Next step: get the real course texts, and the backend's answer on `skills` and `outline`.
+- Files touched: frontend/src/features/{catalog,learning,trainers}, messages, e2e/course-page.spec.ts, docs.
+- Checks: lint ✓, typecheck ✓, unit tests ✓ (916), all 114 browser tests ✓, builds with the LMS flag on and off ✓, pages looked at in 375, 768, 1280 and 1366 px. Two reviews; their findings are fixed. In the run before the last one, `member-home.spec.ts:14` and `online-journey.spec.ts:48` failed once each; both passed every time after that and the cause is not found. `online-journey` takes up to 50 of its 60 seconds.
+- Blockers / questions: the new Khmer texts need a native check (Khmer is switched off for now, so `/km` opens the English page).
+- Requests for backend: `skills` and `outline` in `GET /api/courses/:code` (marked D61 in `docs/api-contract.md`).
+
 ## 2026-12-31 | Learning pass price, live catalog and free lesson (D60) | done on mocks
 
 - Branch: main.

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 import type { Course } from "../data";
 import { useCourseUpdates, useLiveCourse, withLive, type LiveCourse } from "./CoursePrice";
-import { CATEGORY_STYLE, StatusChip, useCourseText } from "./CourseParts";
+import { StatusChip, useCourseText } from "./CourseParts";
 
 const FOCUS =
   "outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2";
@@ -26,21 +26,18 @@ function useDate() {
 export type BatchText = { date: string; time: string; deadline: string };
 type Texts = Partial<Record<string, BatchText>>;
 
-/** The registration deadline, on its own or in the "Registration closes" line. */
-export function Deadline({
-  course,
-  text,
-  sentence,
-}: {
-  course: Course;
-  text: string;
-  sentence?: boolean;
-}) {
+/** The last day to register, while there is something to register for. */
+export function Deadline({ course, text }: { course: Course; text: string }) {
   const t = useTranslations("CourseDetail");
   const format = useDate();
-  const { deadline } = useLiveCourse(course);
+  const { deadline, status, full } = useLiveCourse<LiveCourse>(course);
+  if (status === "closed" || full) return null;
   const date = deadline === course.deadline ? text : format(deadline);
-  return sentence ? t("registerBy", { date }) : date;
+  return (
+    <p className="mt-3 text-center text-[13px] text-muted-foreground">
+      {t("registerBy", { date })}
+    </p>
+  );
 }
 
 /** Cancelled batches leave the list; the page's own batch stays and says so. */
@@ -83,33 +80,42 @@ function BatchOption({
   const t = useTranslations("CourseDetail");
   const body = (
     <>
-      <span className={cn("font-mono text-[13px] font-bold", CATEGORY_STYLE[batch.category].text)}>
-        {batch.code}
-        {current && <span className="sr-only"> ({t("thisBatch")})</span>}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-full border-2",
+          current ? "border-foreground" : "border-foreground/30",
+        )}
+      >
+        {current && <span className="size-2 rounded-full bg-foreground" />}
       </span>
-      <span className="text-sm font-semibold">{text.date}</span>
-      <span className="text-xs text-muted-foreground">{text.time}</span>
-      <span className="mt-1">
-        <StatusChip course={batch} />
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <span className="text-[15px] font-bold">{text.date}</span>
+          <StatusChip course={batch} />
+        </span>
+        <span className="mt-1 block text-[13px] text-muted-foreground">{text.time}</span>
+        <span className="mt-0.5 block text-[13px] text-muted-foreground">{batch.code}</span>
+        {current && <span className="sr-only"> ({t("thisBatch")})</span>}
       </span>
     </>
   );
-  const box = "flex flex-col gap-0.5 rounded-[14px] p-3.5";
+  const box = "flex items-start gap-3 rounded-xl p-3.5";
   return current ? (
-    <div aria-current="true" className={cn(box, "border-2 border-foreground bg-cream")}>
+    <div aria-current="true" className={cn(box, "border-2 border-foreground")}>
       {body}
     </div>
   ) : (
     <Link
       href={`/courses/${batch.code}`}
-      className={cn(box, "border border-border hover:bg-secondary", FOCUS)}
+      className={cn(box, "border border-border hover:border-foreground/40", FOCUS)}
     >
       {body}
     </Link>
   );
 }
 
-export function BatchTable({
+export function BatchDates({
   course,
   batches,
   texts,
@@ -143,64 +149,54 @@ export function BatchTable({
         text: { date: text.date(b), time: text.time(b), deadline: date(b.deadline) },
       })),
   ].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  if (rows.length < 2) return null;
+  // The section links come from the built list, so what that list links to must be here.
+  if (rows.length < 2 && batches.length < 2) return null;
 
   return (
-    <section className="container-site pt-16" aria-labelledby="batches-heading">
-      <p className="eyebrow text-brand-deep">{t("batches")}</p>
-      <h2 id="batches-heading" className="mt-2.5 text-3xl font-bold md:text-[34px]">
-        {t("batchesTitle")}
+    <section id="dates" className="scroll-mt-36 pt-12" aria-labelledby="dates-heading">
+      <h2 id="dates-heading" className="text-2xl font-bold">
+        {t("dates")}
       </h2>
-      <div className="mt-5 overflow-x-auto rounded-[18px] border border-border bg-card">
-        <table className="w-full min-w-[760px] border-collapse text-sm">
-          <thead>
-            <tr className="text-left text-[11px] tracking-[0.1em] text-muted-foreground uppercase">
-              {(["code", "dates", "time", "format", "deadline", "status"] as const).map((k) => (
-                <th key={k} scope="col" className="px-3 py-3.5 font-bold">
-                  {t(`table.${k}`)}
-                </th>
-              ))}
-              <th scope="col" className="px-3 py-3.5">
-                <span className="sr-only">{t("table.action")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((b) => (
-              <tr key={b.code} className="border-t border-border">
-                <td
+      <ul className="mt-5 divide-y divide-border rounded-2xl border border-border bg-card">
+        {rows.map((b) => (
+          <li
+            key={b.code}
+            className="grid gap-x-6 gap-y-2 px-5 py-4 text-sm sm:grid-cols-[minmax(0,1fr)_auto_5.5rem] sm:items-center"
+          >
+            <div>
+              <p className="text-base font-bold">{b.text.date}</p>
+              <p className="mt-1 leading-relaxed text-muted-foreground">
+                {b.text.time} · {b.durationLabel}
+              </p>
+              <p className="leading-relaxed text-muted-foreground">
+                {b.code}
+                {b.status === "closed" || b.full ? null : (
+                  <> · {t("registerBy", { date: b.text.deadline })}</>
+                )}
+              </p>
+            </div>
+            <div>
+              <StatusChip course={b} />
+            </div>
+            <div className="sm:text-right">
+              {b.code === course.code ? (
+                <span className="text-muted-foreground">{t("thisBatch")}</span>
+              ) : b.page ? (
+                <Link
+                  href={`/courses/${b.code}`}
                   className={cn(
-                    "px-3 py-3.5 font-mono text-[13px] font-bold",
-                    CATEGORY_STYLE[course.category].text,
+                    "inline-flex min-h-11 items-center rounded-md font-bold underline underline-offset-4 hover:text-brand-deep",
+                    FOCUS,
                   )}
                 >
-                  {b.code}
-                </td>
-                <td className="px-3 py-3.5">{b.text.date}</td>
-                <td className="px-3 py-3.5">{b.text.time}</td>
-                <td className="px-3 py-3.5">{b.durationLabel}</td>
-                <td className="px-3 py-3.5">{b.text.deadline}</td>
-                <td className="px-3 py-3.5">
-                  <StatusChip course={b} />
-                </td>
-                <td className="px-3 py-3.5 text-right">
-                  {b.code === course.code ? (
-                    <span className="text-[13px] text-muted-foreground">{t("thisBatch")}</span>
-                  ) : b.page ? (
-                    <Link
-                      href={`/courses/${b.code}`}
-                      className={cn("text-[13px] font-bold text-brand-deep hover:underline", FOCUS)}
-                    >
-                      {t("viewBatch")}
-                      <span className="sr-only">: {b.code}</span>
-                    </Link>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                  {t("viewBatch")}
+                  <span className="sr-only">: {b.code}</span>
+                </Link>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -824,55 +824,32 @@
   "CourseDetail": {
     "webinars": "Live webinars",
     "liveWebinar": "Live webinar",
-    "codeLine": "Course code <strong>{code}</strong>",
     "certificate": "Certificate of completion",
     "noCertificate": "No certificate",
     "fact": {
-      "dates": "Dates",
-      "time": "Time",
       "duration": "Duration",
-      "venue": "Venue",
-      "language": "Language",
-      "deadline": "Register by",
-      "platform": "Platform",
-      "certificate": "Certificate"
+      "language": "Language"
     },
     "chooseBatch": "Choose a batch",
-    "thisCourse": "This course",
     "thisBatch": "This batch",
     "viewBatch": "View",
-    "fee": "Fee",
     "registerBy": "Registration closes {date}",
     "register": "Register as guest",
     "joinWaitlist": "Join the waitlist",
     "closed": "Registration is closed",
     "login": "Log in to use your saved profile",
-    "learn": "What you will learn",
-    "learnTitle": "What this course covers.",
+    "learn": "What you'll learn",
     "trainer": "Your trainer",
     "speaker": "Speaker",
     "viewProfile": "View profile",
-    "certTitle": "Certificate of completion",
+    "certTitle": "Earn a certificate of completion",
     "certText": "Participants who complete the course receive a certificate of completion from the Academy.",
-    "batches": "All batches of this course",
-    "batchesTitle": "Same course, different dates.",
-    "table": {
-      "code": "Code",
-      "dates": "Dates",
-      "time": "Time",
-      "format": "Format",
-      "deadline": "Register by",
-      "status": "Status",
-      "action": "Action"
-    },
     "audience": "Who should attend",
     "registerHeading": "Register",
     "notes": {
-      "link": "The {platform} link arrives by email after you register, and again 1 hour before the start.",
-      "reference": "Your enrollment reference appears on the confirmation page."
+      "link": "The {platform} link arrives by email after you register, and again 1 hour before the start."
     },
     "agenda": "Agenda",
-    "agendaTitle": "How the session runs.",
     "before": "Before the webinar",
     "beforeItems": {
       "install": "Install or update {platform} and test your audio",
@@ -885,7 +862,7 @@
       "title": "Questions",
       "laptop": {
         "q": "Do I need to bring a laptop?",
-        "a": "Yes, please bring a laptop or tablet so you can follow the exercises. Tell us when you register if you need to borrow one."
+        "a": "Yes, please bring a laptop or tablet so you can follow the exercises. Contact us before the course if you need to borrow one."
       },
       "transfer": {
         "q": "Can I switch to another batch?",
@@ -906,7 +883,47 @@
     },
     "registerSignedIn": "Register",
     "full": "This batch is full",
-    "group": "Register a group of 2 or more"
+    "group": "Register a group of 2 or more",
+    "nav": {
+      "label": "On this page",
+      "about": "About",
+      "modules": "Modules",
+      "agenda": "Agenda",
+      "trainer": "Trainer",
+      "speaker": "Speaker",
+      "dates": "Dates",
+      "before": "Before you join",
+      "faq": "Questions"
+    },
+    "trainerLine": "Taught by <link>{name}</link>",
+    "speakerLine": "With <link>{name}</link>",
+    "priceDetails": "Price details",
+    "modules": "{count, plural, one {# module} other {# modules}}",
+    "seeOutline": "See the outline",
+    "taughtIn": "Spoken language",
+    "taughtInLanguage": "Taught in {language}",
+    "liveTeaching": "Live teaching, with time for questions",
+    "levelNote": {
+      "preliminary": "No experience needed",
+      "intermediate": "Some experience helps",
+      "advanced": "For people who know the basics well",
+      "expert": "For experienced specialists"
+    },
+    "skills": "Skills you'll gain",
+    "topics": "What we cover",
+    "details": "Details to know",
+    "certShort": "Issued by the Academy when you complete the course",
+    "noCertShort": "This session does not include one",
+    "linkTitle": "Your link comes by email",
+    "laptopTitle": "Bring a laptop or tablet",
+    "laptopText": "Contact us before the course if you need to borrow one",
+    "modulesTitle": "{count, plural, one {There is # module in this course} other {There are # modules in this course}}",
+    "moduleLine": "Module {number} · {count, plural, one {# topic} other {# topics}}",
+    "trainerSoon": "We will name the trainer on this page.",
+    "dates": "Dates for this course",
+    "related": "You may also like",
+    "askDates": "Ask about other dates",
+    "followsPart": "Part {part}, follows part {before}"
   },
   "Auth": {
     "tabsLabel": "Account",
@@ -5396,16 +5413,12 @@
       "level": "Level",
       "length": "Length",
       "language": "Language",
-      "certificate": "Certificate",
       "lessons": "{count, plural, one {# lesson} other {# lessons}}",
       "languages": {
         "km": "Khmer",
         "en": "English"
       },
       "captions": "{language} captions",
-      "afterFinal": "Yes, after the final quiz",
-      "yes": "Yes",
-      "no": "No",
       "inside": "What's inside",
       "watchFree": "Watch free",
       "locked": "Locked",
@@ -5430,7 +5443,15 @@
       "howPass": "How the pass works",
       "promotionUntil": "{name}, until {date}",
       "was": "Was {price}",
-      "noLongerSold": "This course is no longer sold. It stays open for you."
+      "noLongerSold": "This course is no longer sold. It stays open for you.",
+      "modulesLabel": "Modules",
+      "modules": "{count, plural, one {# module} other {# modules}}",
+      "moduleNumber": "Module {number}",
+      "trainerLine": "Taught by <strong>{name}</strong>",
+      "trainerProfile": "View profile",
+      "certificateTitle": "Earn a certificate",
+      "certificateFinal": "Complete the course and pass the final quiz. The certificate has a QR code that anyone can check.",
+      "certificateText": "Complete the course to earn it. The certificate has a QR code that anyone can check."
     },
     "pass": {
       "title": "Learning pass",

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { batchesOf, calendarLinks, getCourse, otherWebinars } from "./detail";
+import { courses } from "./data";
+import {
+  batchesOf,
+  calendarLinks,
+  getCourse,
+  getDetail,
+  otherWebinars,
+  relatedCourses,
+} from "./detail";
 
 describe("course detail helpers", () => {
   it("groups batches of the same course by category, level-part and title, soonest first", () => {
@@ -15,8 +23,26 @@ describe("course detail helpers", () => {
   it("lists other webinars only, without the current one", () => {
     const course = getCourse("LAW2703-101")!;
     const more = otherWebinars(course);
-    expect(more).toHaveLength(3);
+    expect(more).toHaveLength(5);
     expect(more.every((c) => c.mode === "online_live" && c.code !== course.code)).toBe(true);
+  });
+
+  it("suggests open courses of the same department first, one batch each", () => {
+    const course = getCourse("LAW2701-101")!;
+    const codes = relatedCourses(course).map((c) => c.code);
+    expect(codes[0]).toBe("LAW2702-301");
+    expect(codes).toHaveLength(6);
+    expect(codes).toContain("AI2602-101");
+    expect(codes).not.toContain("AI2601-101"); // the earlier batch of the same course
+    expect(codes).not.toContain("BUS2702-101"); // closed
+  });
+
+  it("has an outline or an agenda for every course", () => {
+    for (const { code, mode } of courses) {
+      const { outline, agenda, skills } = getDetail(code);
+      expect([code, mode === "online_live" ? agenda : outline]).not.toContain(undefined);
+      expect([code, skills]).not.toContain(undefined);
+    }
   });
 
   it("returns undefined for an unknown code", () => {

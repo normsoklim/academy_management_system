@@ -93,7 +93,8 @@ export function useLiveCourse<T extends Parameters<typeof withLive>[0]>(course: 
 }
 
 /** "$24", and "$35.50" when there are cents. */
-const feeText = (fee: number) => (Number.isInteger(fee) ? `$${fee}` : formatCents(fee * 100));
+export const feeText = (fee: number) =>
+  Number.isInteger(fee) ? `$${fee}` : formatCents(fee * 100);
 
 // P2.2-09: the price the API gives this visitor, with the normal one crossed out when it is lower.
 export function CoursePrice({

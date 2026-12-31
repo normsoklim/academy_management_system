@@ -42,8 +42,8 @@ export function LessonClosed({ code, focus = false }: { code: string; focus?: bo
   return (
     <LearnPage title={t("closedTitle")} load={load} skeleton={<CourseSkeleton />}>
       {(course) => (
-        <div className="flex flex-wrap items-start gap-x-14 gap-y-10">
-          <div className="min-w-0 flex-[999_1_560px] max-[701px]:basis-full">
+        <div className="grid items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_372px]">
+          <div className="min-w-0">
             <FocusHeading
               focus={focus}
               className="text-[40px] leading-[1.1] font-bold tracking-[-1px]"
