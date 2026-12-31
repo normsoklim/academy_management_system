@@ -20,6 +20,9 @@ Locales: `en` (launch) and `km` (ready) for all public, auth and account pages (
 | Membership info | `/membership` | Public | None with the `MEMBERSHIP` flag off (benefits and terms only). With it on: `GET /api/membership/plan`, and for students `GET/POST /api/me/membership` |
 | Checkout | `/checkout/[payToken]` (`PAYMENTS` flag, else 404; not indexed) | Anyone with the pay link | `GET /api/pay/:payToken`, `POST /api/payments`, `POST /api/payments/transfer`, `POST /api/uploads/payment-proof` |
 | Contact | `/contact` | Public | `POST /api/inquiries` (form validation client + server; rate limit) |
+| Privacy Policy | `/privacy` | Public | None (placeholder text from messages, `noindex` until the approved text is in) |
+| Terms and Conditions | `/terms` | Public | None (as above) |
+| Refund Policy | `/refunds` | Public | None (as above) |
 | Site search | `/search?q=` | Public | Only public content: courses, events, trainers and static pages (`noindex`). Uses `GET /api/courses`, `/api/events`, `/api/trainers` when wired; local fixtures until T3.8 |
 | Enroll | `/enroll?course=<code>` | Public (guest) or student session | `GET /api/courses/:code` (offering details; fixtures until T3.8; prices from the API with the `MEMBERSHIP` flag), `POST /api/enrollments`, `POST /api/pricing/quote` (`PROMOTIONS` flag); signed-in students prefill from the session/profile |
 | Group registration | `/enroll/group?course=<code>` (`PROMOTIONS` and `PAYMENTS` flags, else 404) | Public (guest) or student session | `POST /api/pricing/quote`, `POST /api/group-registrations`; groups of 2 to 19 pay straight away, 20 or more ask for a quote |

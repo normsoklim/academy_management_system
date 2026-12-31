@@ -89,9 +89,23 @@ export async function SiteFooter() {
       </div>
 
       <div className="border-t border-white/10">
-        <p className="container-site py-4 text-center text-xs text-white/60">
-          {t("copyright", { year, name: siteConfig.brand.name })}
-        </p>
+        <div className="container-site flex flex-col items-center gap-x-8 gap-y-3 py-4 text-xs text-white/60 md:flex-row md:justify-between">
+          <p className="text-center">{t("copyright", { year, name: siteConfig.brand.name })}</p>
+          <nav aria-label={t("policies")}>
+            <ul className="flex flex-wrap justify-center gap-x-6">
+              {(["privacy", "terms", "refunds"] as const).map((policy) => (
+                <li key={policy}>
+                  <Link
+                    href={`/${policy}`}
+                    className="inline-block rounded-sm py-1.5 hover:text-white focus-visible:ring-3 focus-visible:ring-white/40 focus-visible:outline-none"
+                  >
+                    {t(policy)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
       </div>
     </footer>
   );

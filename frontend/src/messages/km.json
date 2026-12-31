@@ -60,7 +60,11 @@
     "email": "អ៊ីមែល",
     "facebook": "Ann & Associates Academy នៅលើ Facebook",
     "linkedin": "Ann & Associates Academy នៅលើ LinkedIn",
-    "copyright": "© {year} រក្សាសិទ្ធិគ្រប់យ៉ាងដោយ {name}"
+    "copyright": "© {year} រក្សាសិទ្ធិគ្រប់យ៉ាងដោយ {name}",
+    "policies": "គោលការណ៍",
+    "privacy": "គោលការណ៍ឯកជនភាព",
+    "terms": "លក្ខខណ្ឌប្រើប្រាស់",
+    "refunds": "គោលការណ៍សងប្រាក់វិញ"
   },
   "Home": {
     "metaTitle": "វគ្គបណ្តុះបណ្តាលវិជ្ជាជីវៈនៅកម្ពុជា",
@@ -2182,6 +2186,161 @@
         "failed": "មិនអាចប្រើកូដបានទេ។ សូមព្យាយាមម្តងទៀត។",
         "courseUnavailable": "វគ្គសិក្សានេះលែងដាក់លក់ហើយ ដូច្នេះមិនអាចប្តូរកូដនៃការបញ្ជាទិញនេះបានទេ។"
       }
+    }
+  },
+  "Policies": {
+    "eyebrow": "Policies",
+    "tagline": "Draft for legal review",
+    "updated": "Last updated: [date]",
+    "draftTitle": "This page is a draft",
+    "draftText": "The text below is a placeholder. It shows what each section will cover and is not a policy yet. The final text will be published after legal review.",
+    "question": "Questions about this policy?",
+    "contact": "Contact us",
+    "privacy": {
+      "title": "Privacy Policy",
+      "lead": "What information we collect, why we need it, and the choices you have.",
+      "sections": [
+        {
+          "title": "Who we are",
+          "text": "[Placeholder] The legal name and address of the Academy, and who to contact about personal data."
+        },
+        {
+          "title": "Information we collect",
+          "text": "[Placeholder] What people give us: name, email, phone, organization and position. What we record: registrations, payments, attendance, quiz results and certificates."
+        },
+        {
+          "title": "Why we use it",
+          "text": "[Placeholder] Each purpose, such as managing registrations, confirming payments, running classes, issuing certificates and answering questions."
+        },
+        {
+          "title": "Who receives it",
+          "text": "[Placeholder] The kinds of companies that help run the service, such as payment, email, hosting and sign-in providers, and what each one receives."
+        },
+        {
+          "title": "People registered by someone else",
+          "text": "[Placeholder] How we inform people whose details were entered by a colleague in a group registration."
+        },
+        {
+          "title": "Certificates and public checks",
+          "text": "[Placeholder] What anyone can see when they check a certificate by its number or QR code. [To be decided]"
+        },
+        {
+          "title": "Cookies and browser storage",
+          "text": "[Placeholder] The cookies that keep people signed in, and the small notes the site saves in the browser."
+        },
+        {
+          "title": "How long we keep it",
+          "text": "[Placeholder] How long each kind of information is kept, and what happens to it afterwards. [To be decided]"
+        },
+        {
+          "title": "How we protect it",
+          "text": "[Placeholder] The main steps taken to protect information, and what happens if something goes wrong."
+        },
+        {
+          "title": "Your choices",
+          "text": "[Placeholder] How to see, correct or delete your information, and how long an answer takes. [To be decided]"
+        },
+        {
+          "title": "Changes to this policy",
+          "text": "[Placeholder] How people are told when this policy changes."
+        }
+      ]
+    },
+    "terms": {
+      "title": "Terms and Conditions",
+      "lead": "The rules for using this website and joining our training.",
+      "sections": [
+        {
+          "title": "About these terms",
+          "text": "[Placeholder] Who the agreement is between, and when it applies."
+        },
+        {
+          "title": "Your account",
+          "text": "[Placeholder] Who can open an account, keeping sign-in details safe, and when an account can be closed."
+        },
+        {
+          "title": "Registration and seats",
+          "text": "[Placeholder] When a registration is confirmed, how seats are held, and how group registrations work. [To be decided]"
+        },
+        {
+          "title": "Prices, discounts and payment",
+          "text": "[Placeholder] The currency, how to pay, when a payment counts as received, and how discounts apply. [To be decided]"
+        },
+        {
+          "title": "Membership and learning pass",
+          "text": "[Placeholder] What each one includes, how long it lasts, and how to renew or stop it. [To be decided]"
+        },
+        {
+          "title": "Online courses",
+          "text": "[Placeholder] How long access lasts, and that access is personal and cannot be shared. [To be decided]"
+        },
+        {
+          "title": "Attendance and certificates",
+          "text": "[Placeholder] What a participant must complete to receive a certificate, and when one can be withdrawn. [To be decided]"
+        },
+        {
+          "title": "Changes and cancellations by the Academy",
+          "text": "[Placeholder] What happens when a date, trainer or venue changes, or when a class is cancelled. [To be decided]"
+        },
+        {
+          "title": "Course materials",
+          "text": "[Placeholder] Who owns the materials, and how participants may use them."
+        },
+        {
+          "title": "Conduct",
+          "text": "[Placeholder] What is expected in class and online, and what happens when the rules are broken."
+        },
+        {
+          "title": "Responsibility and limits",
+          "text": "[Placeholder] What the Academy is responsible for, and that training is not legal advice for a specific case. [For legal review]"
+        },
+        {
+          "title": "Law and disputes",
+          "text": "[Placeholder] Which law applies, and how disagreements are settled. [For legal review]"
+        }
+      ]
+    },
+    "refunds": {
+      "title": "Refund Policy",
+      "lead": "When you can cancel, what you get back, and how to ask for it.",
+      "sections": [
+        {
+          "title": "What this policy covers",
+          "text": "[Placeholder] Classes, webinars, online courses, membership and the learning pass."
+        },
+        {
+          "title": "When you cancel a class",
+          "text": "[Placeholder] The time limits for cancelling, and how much is returned in each case. [To be decided]"
+        },
+        {
+          "title": "When the Academy cancels",
+          "text": "[Placeholder] The choices people have, such as a refund or another date. [To be decided]"
+        },
+        {
+          "title": "Changing the date or the participant",
+          "text": "[Placeholder] Whether a registration can move to another date or another person. [To be decided]"
+        },
+        {
+          "title": "Online courses",
+          "text": "[Placeholder] Whether a course can be refunded after it is opened. [To be decided]"
+        },
+        {
+          "title": "Membership and learning pass",
+          "text": "[Placeholder] What happens to the period already paid for when someone stops. This must match the membership page."
+        },
+        {
+          "title": "Discounts and group registrations",
+          "text": "[Placeholder] How a refund is worked out when a discount was used, or when one person leaves a group. [To be decided]"
+        },
+        {
+          "title": "How to ask for a refund",
+          "text": "[Placeholder] Where to send the request, and which reference to include."
+        },
+        {
+          "title": "How the money is returned",
+          "text": "[Placeholder] The payment method used for refunds, and how long it takes. [To be decided]"
+        }
+      ]
     }
   }
 }

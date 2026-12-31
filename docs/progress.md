@@ -2,6 +2,17 @@
 
 Newest entry first. Use the handoff template in `AGENT.md`.
 
+## 2026-12-31 | Policy pages with placeholder text | done, text missing
+
+- Branch: main.
+- Done, asked for by the user: `/privacy`, `/terms` and `/refunds`, linked in the footer. Each shows a draft notice and what every section must cover. They are `noindex` and not in the sitemap or the site search.
+- Not done: the real text. No agreement line on register, enroll, group registration, contact or the checkouts yet. `km.json` holds the English placeholder text; only the footer links are in Khmer and need a native check.
+- Next step: get the approved text, then follow the comment in `features/policies/components/PolicyPage.tsx`.
+- Files touched: frontend/src/features/policies, the three pages, SiteFooter, messages, e2e/policies.spec.ts, docs/sitemap.md.
+- Checks: lint ✓, typecheck ✓, unit tests ✓ (916), the new browser tests ✓ (375 and 1280 px). The other browser tests were not run.
+- Blockers / questions: refund rules (D16) and membership rules (D15) are not decided; the text needs legal review.
+- Requests for backend: none yet. Recording which version of the terms a person accepted will need one.
+
 ## 2026-12-31 | Smooth glide to the top after a refresh | done
 
 - Branch: main (a first part is in `ebffea9`).
